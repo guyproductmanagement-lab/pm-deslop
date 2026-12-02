@@ -277,7 +277,15 @@ def known_names(extra=()):
 
 FACTS = [
     ("id", TICKET),
-    ("date", re.compile(r"\b[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?\b")),
+    # ISO dates, and a month with its day ("March 3", "3 March", "Mar 3rd, 2026"): the month is
+    # part of the date, never a name of its own. Capitalised months only, so "may 3" stays words.
+    ("date", re.compile(r"\b[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?\b"
+                        r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
+                        r"|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[ \t]+[0-9]{1,2}(?:st|nd|rd|th)?"
+                        r"(?:,?[ \t]+[0-9]{4})?\b"
+                        r"|\b[0-9]{1,2}(?:st|nd|rd|th)?[ \t]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May"
+                        r"|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+                        r"(?:,?[ \t]+[0-9]{4})?\b")),
     # Every pattern here is anchored and bounded, so a 200 KB token cannot make it quadratic.
     ("pct", re.compile(r"(?<![\w.,])[0-9][0-9,]{0,30}(?:\.[0-9]{1,12})?[ \t]?%")),
     ("url", re.compile(r"(?<![\w/])https?://[^\s\)\"'<>]{1,2048}")),
@@ -754,8 +762,8 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                          "if the change is wanted, rerun with --allow-drop WORD and say so.")
         if lost_names:
             lines.append("If a LOST name is no fact (slop the linter flagged, or an ordinary word "
-                         "capitalised for its place), do not put it back: rerun with --allow-drop "
-                         + " ".join(f'"{v}"' for v in lost_names[:3]) + " for that word only, and "
+                         "capitalised for its place), do not put it back: rerun with "
+                         + " ".join(f'--allow-drop "{v}"' for v in lost_names[:3]) + ", one flag per word, and "
                          "tell the reader what you dropped.")
         return False, 1, lines
     if grew:

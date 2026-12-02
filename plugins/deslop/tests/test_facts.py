@@ -47,6 +47,23 @@ class Verify(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertTrue(any("DROPPED ON PURPOSE" in x for x in lines))
 
+    def test_month_day_is_one_date_not_a_name(self):
+        before = "The team shipped the new export on March 3, and support confirmed it works."
+        ok, rc, lines = F.verify(before, "The new export shipped, and support confirmed it works.")
+        self.assertFalse(ok, lines)
+        self.assertIn("LOST date (1):", lines)
+        self.assertIn("    March 3", lines)
+        self.assertFalse(any(x.startswith("LOST name") or x.startswith("LOST number") for x in lines), lines)
+        self.assertTrue(F.verify("Due 3 March 2026.", "Due 3 March 2026, as planned.")[0])
+        self.assertTrue(F.verify("We may 3 times retry.", "We retry.", allow_drop=("3",))[0],
+                        "a lowercase 'may' is a word, not a month")
+
+    def test_lost_names_hint_gives_one_flag_per_word(self):
+        before = "The work by Northwind Ops and Globex Retail is done."
+        ok, rc, lines = F.verify(before, "The work is done.")
+        hint = next(x for x in lines if "--allow-drop" in x)
+        self.assertIn('--allow-drop "Globex Retail" --allow-drop', hint)
+
     def test_floor_and_grew(self):
         ok, rc, lines = F.verify(BEFORE, BEFORE.replace("very carefully", "carefully"), floor=15)
         self.assertEqual(rc, 2)

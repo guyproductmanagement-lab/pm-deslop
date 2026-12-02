@@ -137,7 +137,7 @@ What is never checked or changed: fenced code, YAML front matter, inline code, l
 claude plugin install deslop --marketplace guyproductmanagement-lab/deslop
 ```
 
-From a local clone or a fork, give the folder instead: `claude plugin install deslop --marketplace ./deslop` (a relative path; an absolute Windows path is rejected by Claude Code).
+From a local clone or a fork, give the folder instead. Inside the clone, where the steps above leave you: `claude plugin install deslop --marketplace ./`. From anywhere else, the clone's path works too, relative or absolute.
 
 Inside a session, `/plugin marketplace add guyproductmanagement-lab/deslop` and `/plugin install deslop@deslop` do the same. The plugin adds the `/deslop` skill and four hooks: `post`, `pre` and `stop` do nothing until you turn on `lint_hook` or `gate`, and `session` speaks only when a major rule waits for your answer (see Major rules).
 
