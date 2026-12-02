@@ -1,0 +1,53 @@
+# Ordinary human sentences, one per line. test_lint.py lints each line alone, and none may raise
+# an error-level finding. All invented. \u2014 is an em dash and \u2019 a curly apostrophe.
+In today's market the price of copper rose 4%.
+In today\u2019s meeting we agreed to move the launch to March 12.
+In today's standup Priya said the build is green again.
+In today\u2019s economy a 3% raise does not cover rent.
+In today's climate report the river rose 40 cm.
+That was a great question from the CFO, and we answered it with the Q3 numbers.
+The CFO asked a great question about churn, and we owe her the cohort table.
+Great question from Dana in the review: why does the export run twice?
+The CFO asked whether the $2.4M budget covers the second region.
+Is there anything else I can do to speed this up? The build takes 40 minutes.
+Is there anything else I can do before Friday's demo?
+I asked the vendor if there was anything else I can do on our side, and they said no.
+Hope this helps you ship by Friday.
+Hope this helps the team in Berlin hit its 99.9% SLA.
+I hope this helps you decide between the two vendors.
+We hit our SLA \u2014 barely \u2014 and the team knows why.
+The new parser \u2014 the one Sam wrote in May \u2014 cut the run to 9 minutes.
+Revenue grew 12% \u2014 most of it from the two new regions.
+It\u2019s the owner\u2019s call, and she\u2019ll decide on Monday.
+It's the owner's call, and she'll decide on Monday.
+Don\u2019t merge the branch until the migration test passes.
+We don't support SSO yet; the plan is to add it in the spring release.
+Let's meet on Tuesday at 10 to go over the budget.
+Let\u2019s move the retro to Thursday; half the team is out.
+As an AI researcher, I spent ten years on ranking.
+As teams move to v2, we will retire the old endpoint on June 30.
+The market closed down 2% after the rate decision.
+Copper prices fell for the third week in a row.
+Our churn went from 4.1% to 3.6% between Q2 and Q3.
+Sales asked for a one-page summary before the board meeting.
+The meeting ran long, so we moved the hiring review to next week.
+Notes from the 1:1: Maya wants to own the billing project next quarter.
+Can you send me the contract before the call with legal?
+Let me know if you have any questions about the migration plan.
+Thanks for the review, it was useful and quick.
+The export runs nightly and writes 12,400 rows per run.
+Customers in the EU asked for data residency; three of them named it in renewals.
+The truth about the outage is in the incident doc, page 3.
+Here are the numbers from last week, with the two outliers marked.
+We certainly did not expect the import to fail on a Sunday.
+The question was a good one: the export runs nightly.
+Of course the tests failed; the fixture still pointed at staging.
+I would rather ship a smaller release on time than a big one late.
+The landscape team planted 40 trees along the north fence.
+In the age of the old system, an export took 19 minutes.
+Prices ranged from $5 to $10 a seat in the last survey.
+The plan worked, and the board approved the second phase.
+Our biggest customer renewed for two years at the same price.
+She said the deal was "basically done" on the call.
+Please review the draft by Wednesday so legal can sign off on Thursday.
+The Q3 \u2014 Q4 numbers are flat, so we will hold hiring.

@@ -1,0 +1,74 @@
+; Frequent English words, lower case, written for deslop. Two uses:
+; - learn: a phrase whose only content word is in this list, in any inflection ("use", "uses",
+;   "we use"), can never become a learned rule (it would fire everywhere); filler words people
+;   ban on purpose ("actually", "just") are exempt
+; - facts: a capitalised word at a sentence start that is in this list, in any inflection, is not
+;   read as a name
+; Lines starting with ; are comments. Words are separated by spaces or new lines.
+a able about above across act action actually add added adding after again against age ago agree
+ahead aim all allow almost alone along already also although always am among an and another answer
+any anyone anything anyway apart appear apply are area around as ask asked at away back bad base
+based basic be became because become been before began begin being believe below best better between
+big bit both bring brought build built but buy by call called came can cannot care carry case cause
+certain change changed check choose clear clearly close come comes common complete could course cover
+create current cut day days deal decide did different do does doing done down during each early easy
+either else end enough even ever every everyone everything exactly example except expect fact fall far
+fast feel felt few final finally find fine first fix follow following for form forward found free from
+full further gave general get gets getting give given go goes going gone good got great group grow
+had half hand happen hard has have having he head hear held help her here high him his hold home hope
+how however i idea if important in include including instead into is issue it item its itself job just
+keep kept kind knew know known large last late later least leave left less let level life like likely
+line list little live long look looked looking lot low made main make makes making man many matter may
+maybe me mean means meet might mind minute miss more most move moved much must my name near need needed
+needs never new next nice no none nor not note nothing now number of off often oh ok okay old on once
+one only open or order other others our out over own part past people per perhaps place plan play point
+possible put question quick quickly quite rather read ready real really reason right run said same saw
+say says second see seem seems seen send sent set several shall she short should show showed side
+simple since small so some someone something sometimes soon sorry start started state still stop such
+sure take taken talk tell than thank thanks that the their them then there these they thing things
+think this those though thought three through time to today together told too took top toward try
+turn two under understand until up upon us use used useful using usual usually very want wanted was
+way we week well went were what when where whether which while who whole why will with within without
+word work worked working would write wrong yes yet you your
+above according actual add address advance after again agreement already alright anyhow anywhere
+around aside available away basically begin behind below beside besides beyond bottom brief briefly
+build busy call careful carefully catch certainly cheap clean click closed coming complete completely
+consider continue copy correct correctly cost count currently daily dear deep definitely delete
+describe design detail details direct directly done double draft due during earlier easily else
+elsewhere empty entire entirely especially even evening event eventually everybody everywhere exact
+except extra fail failed fair false family fast feature few field file files fill finish finished
+following forget format formal former front fully further future given glad goes gone happy
+hello help helps hey hi highly hold honestly hour hours however huge immediately inside instance
+instead interest key kindly large largely last lately later latest less lightly little live local
+long longer lower main mainly manual mark meanwhile message method middle might minor model
+ month months morning mostly much nearly neither nevertheless night nobody none normal normally
+notice obviously odd once online only onto other otherwise outside overall page particular particularly
+past pending please plus possibly pretty previous previously primary probably process public pull
+push quarter quiet rarely rather reach recent recently regular regularly related release remove reply
+report request rest result results return review roughly safe save says second section
+seriously share short shortly sign simply single slowly soft sole somehow somewhat soon special
+specific specifically step steps strong strongly super support suppose sure surely system
+team teams tell term test text thus tiny title together tomorrow tonight total totally
+truly try type typical typically unless unlike update upload upper urgent value various
+version via view wait weekly welcome while whoever widely within worth year years yesterday
+able across ago almost along among anyone apart asking become becomes behalf bring broad brought
+built changes checked checks choose chose clearly comes compare cover covers created creating
+custom customer customers data date decided default done download each edit editing either email
+emails error errors everyone everything example examples expected explain fixed fixes follow
+followed found getting given goal goals going handle handled having heard helped helping hint
+idea ideas improve improved input issue issues item items keeping know known later learn learned
+let lets list listed load loaded look looks making means meant mention mentioned missing moved
+moving name named names needed new news next note noted notes number numbers offer older open
+opened option options order output owner part parts passed pick place plan planned plans point
+points post price problem problems product project projects quick raise raised read reading ready
+received record records remember removed reported requested required run running saved says see
+seeing seemed seen sending sets setting setup should showing shown sign signed small sorted source
+sources spent stable start starting started status stay stayed stopped store story sum sure table
+tables talked task tasks tested testing thanks theirs thing think third though three thought ticket
+tickets tried turned two unclear upgrade upgraded user users using waiting want wants watch week
+weeks went whatever whenever wherever works world worse worst write writing written wrote yours
+approve cancel confirm deploy drop hence launch merge regardless schedule ship therefore
+; Sentence openers: transitions and plain adjectives a sentence often starts on, in any form
+; ("Furthermore,", "Slower builds"). Words ending in -ly, -ing or -ed are already plain.
+accordingly consequently despite furthermore indeed lastly likewise moreover namely nonetheless
+whereas heavy light loose loud narrow poor rich slow smart tight weak wide young

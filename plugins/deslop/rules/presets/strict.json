@@ -1,0 +1,10 @@
+{
+ "description": "The strict preset: a house style on top of the defaults. Turn it on with \"presets\": [\"strict\"] in config.json. It makes two or more em dashes in one text an error (one, or one pair around an aside, stays a warning) and turns on the four bullet-style rules.",
+ "rules": [
+  {"name": "em-dash", "level": "error"},
+  {"name": "long-bullet", "enabled": true},
+  {"name": "compound-bullet", "enabled": true},
+  {"name": "multi-sentence-bullet", "enabled": true},
+  {"name": "bold-lead-ins", "enabled": true}
+ ]
+}

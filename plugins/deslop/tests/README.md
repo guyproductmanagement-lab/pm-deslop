@@ -1,0 +1,70 @@
+# deslop tests
+
+Plain `unittest`, standard library only. From the repo root:
+
+```bash
+python3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
+py -3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
+```
+
+Each file also runs alone, for example `python3 -I plugins/deslop/tests/test_learn.py` (`py -3 -I ...` on Windows). It takes about 50 seconds.
+
+Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` point at a temp folder for the whole run, and any `CLAUDE_PLUGIN_OPTION_*` in your shell is cleared. Nothing in your home folder is read or written. All text in the tests and fixtures is invented.
+
+## What they cover
+
+- `test_lint.py`
+  - Every rule has a bad example that fires and a good near miss that does not, from `fixtures.txt` and from each rule's `examples` in `rules/default.json`; a rule missing either fails the run
+  - Every fixable rule has a fix example with the exact text it must produce, and a second fix changes nothing
+  - Every term in a term table fires, and every exact swap fixes
+  - Code, front matter, quotes, blockquotes, inline code and links are never flagged or changed; numbers, names and ids survive a fix; CRLF files keep their line endings
+  - The score and the pass mark; user rule files that add, change, trim and switch off rules; allow lists; broken entries reported, not fatal
+  - The CLI: exit codes, stdin, `--json`, `fix`, `--lines`, `--disable`, limits, refused code files; the hit log holds no text; `rules` lists the opt-in rules; no `__pycache__` is written beside the scripts
+  - Defaults: the bullet-style rules are off; one rules-file line turns one on; the strict preset turns on all four and makes two em dashes an error; an unknown preset is reported; the project README raises no error and no opt-in rule
+  - Stock AI phrases from the stranger test ("rapidly evolving data landscape", "We're thrilled to announce", "Thank you so much for reaching out", "It's a journey", "exciting updates") fire
+  - The Vale export writes only patterns RE2 can run and lists the rest; learned phrases only with `--learned`
+  - fix keeps every fact: on a set of fact-dense sentences, the fact set and every number are the same before and after; a sign-off that also asks for something stays; ranges stay ranges
+  - Ordinary human writing ("In today's meeting", "As an AI researcher", "Let me know if you have any questions") raises no error; em dashes only warn by default; under the strict preset one em dash warns, and so does one pair around an aside, and two asides are an error
+  - `human-prose.txt`: 51 ordinary sentences (meetings, markets, a CFO's question, "anything else I can do", "Hope this helps you ship", a pair of dashes around an aside, curly and straight apostrophes); none may raise an error, and the page must hold at least 40
+  - A sign-off is an error only as its own sentence; "great question" only opens a sentence; a scene opener needs the world, not a market or a meeting
+  - Stock AI text (comprehensive overview, frictionless, "It's not about X. It's about Y.") fails, and AI text with curly apostrophes fails the same way; each apostrophe rule fires on both forms
+  - fix leaves a dash between two range words alone: quarters (`Q3`), months, weekdays, percents, prices and years
+  - fix never makes a comma splice: a lone dash before a full clause becomes a semicolon, two dashes around an aside become commas, and a dash it cannot read is left alone
+  - The phrasings the second stranger test missed ("Haulio is thrilled to announce", "which is a significant milestone", "Please don't hesitate to", "key takeaways from", "actionable insights", "Whether you are a startup or an enterprise", "We leverage") fire; `multi-sentence-bullet` counts two short sentences after a bold label
+  - Speed: 200 KB of spaces, tabs, letters, stops, em dashes, prose, "<" or "<!--" lints in under the bound
+- `test_facts.py`
+  - verify passes a clean cut and rejects each kind of lost fact; `--allow-drop`, the floor and `--grew`; the floor is off by default, and its rejection says how to pass a targeted edit (`--floor 0`)
+  - An added negation is reported as ADDED, not as a lost fact; a rejected name prints the `--allow-drop` command for it
+  - A scene opener is cut as a whole clause, so no word in it ("AI" in "In the age of AI") is a lost name, while a name after it still is; ordinary words at a sentence start ("Attendees") or in a Title Case title ("Scale") are not names, while a title name seen elsewhere, a list of people, a name with a name's shape (`GitHub`) and a `known_names` entry still are
+  - The added-fact check flags an invented number, spelled-out count, date, name, id, percent and link, and a second source clears a flag
+  - Swapped numbers, a changed noun after a number, a dropped or added negation, and a new name at a sentence start are flagged; verify counts small numbers and single names
+  - Parity: a name cut anywhere is lost, a sentence start included ("Acme approved it"), and ordinary sentence starts ("However", "Customers", "Prior to") are not names; a changed currency (`$`, `€`, `£`, cents, USD), glued unit (`16GB`, `5ms`) or version (`v3`) is lost in verify and new in the added-fact check; the same fact in other words (`5 dollars`, `16 GB`, `5s`, `1,200` for `1.2k`) passes; `3` and `three` are one fact
+  - Negation: paraphrases that keep the meaning pass ("lacks SSO support", "is without", "unsupported", "fails to", "non-blocking"); a dropped one is still caught; `--allow-drop WORD` waives one in verify, in the added-fact check and in check
+  - Speed: verify, the added-fact check and fix on 200 KB of one long token, digits, dots, dotted digits, slashes, `WordWord`, commas, numbers with nouns, a letter and an em dash repeated, backticks and prose, each under a generous bound (the target is 2 s)
+  - Words the linter tells you to cut ("Furthermore,", "Studies show", a scene opener) and common sentence openers ("Slower") are not lost names; a name a rule only passes over ("not just Acme") still is; no word a rule names in its own BAD example is ever a lost name
+  - Name sets: two names warn, on one line or on two; a name in brackets after another (a gloss), quotes and code do not; bad sets are reported
+- `test_gate.py`
+  - check writes a receipt only when every check passes; an edit voids it; normalised and line-by-line matching
+  - The hooks, driven through `hooks/run.sh` the way Claude Code runs them; these skip when `bash` is not on `PATH`
+  - Off by default; a send denied until checked, with the full path of `deslop.py` in the deny; short text and other tools pass; placeholders always denied; clipboard copies gated
+  - Clipboard: a log, CSV, JSON or other non-prose file passes; a heredoc, here-string, echoed text or a variable set to one is the copied text; `sed`, `awk`, `head`, `tr`, `Select-Object` or `-replace` between a prose file and the clipboard is denied even with a receipt; a multi-line commit message that mentions `clip` is not a copy; a continued line is one command
+  - Short fields next to a receipted field need a receipt; receipts are salted per store and hold no text; a legacy receipt that held text is rewritten as hashes on first read and keeps its age; an unsalted one is not read
+  - The stop gate blocks and then lets go; the lint hook reports only changed lines; bad payloads never fail; the off switch works
+  - The holes the audit found: appended, dropped or reordered lines; "~~not~~"; "clip" in a commit message; copy then clip; quoted text piped to the clipboard; a send split over short fields; read tools; data files and a stop gate that blocked every turn
+  - Receipts hold hashes, not text, and old ones are removed; check says when no fact check ran, and `require_facts` refuses such a receipt
+  - An option at its default does not override `config.json`; `config.json` alone turns the gate on
+- `test_learn.py`
+  - One correction warns, a second or a stated rule makes an error; a learned pattern lints
+  - A phrase a default rule catches as a whole is skipped, and a phrase that names a person is not filed as already caught
+  - Phrases over 4 words, mostly stopwords, or a single short word, are refused; so is a frequent word in any form, alone or with stopwords ("uses", "we use", "the team"); filler words ("actually", "just") and two-word phrases can be learned
+  - A new rule that fires on your accepted text is refused
+  - Expiry, a hit that keeps a rule alive, and a stated rule that never expires; retirement by overrides, for learned and default rules; restore; drop; review
+  - Review says what expire and retire really do: a stated rule shows no countdown, a major rule is "proposed", not "retires"; a phrase promote refused is listed as refused, never as waiting
+  - `learn diff`: two kept texts make a warning, a third makes an error
+  - The retirement bar: one accepted file proposes and retires nothing; hits and separate days are needed; diff counts only changed lines; restore does not retire again
+  - Major rules: error-level defaults and rules marked `"major": true` are proposed, not retired; one proposal per rule, dropped below the bar; the notice line on `lint` and `check`; `learn retire` and `learn keep`, and keep resetting the count
+  - The SessionStart hook, through `hooks/run.sh`: silent with no proposal, once per session, gone after keep
+  - `learn diff` keeps voice edits, two of them a few words apart included, skips content, long cuts and rewrites (showing the changed words), needs two texts, and saves the kept text
+  - `learn` with no command lists the commands
+  - The ledger archive and hit-log rotation; bad lines kept in `.bad`, a broken `learned.json` backed up, the lock released
+  - A torn last line in `corrections.jsonl` or `hits.jsonl` does not swallow the next row

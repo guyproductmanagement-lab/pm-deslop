@@ -1,0 +1,16 @@
+{
+  "pass_mark": 85,
+  "max_sentence": 28,
+  "disable": ["intensifier"],
+  "allow": {"ai-vocab": ["^robust$"]},
+  "rules_files": [],
+  "presets": [],
+  "names": [
+    {"canonical": "Billing Service", "aliases": ["payments backend", "billing API"], "note": "architecture doc"},
+    {"canonical": "export job", "aliases": ["dump task", "nightly dump"]}
+  ],
+  "known_names": ["Maren", "Tobias"],
+  "accepted_paths": ["~/writing/posts"],
+  "receipt_days": 30,
+  "learn": {"expire_days": 120, "retire_overrides": 3, "retire_rate": 0.5, "retire_min_hits": 10, "retire_min_days": 3}
+}

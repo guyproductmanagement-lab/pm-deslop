@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {"name": "house-words", "category": "custom", "level": "warning", "message": "word our style guide bans",
+     "terms": {"synergize": "=work together", "circle back": "follow up", "low-hanging fruit": "the quick wins"}},
+    {"name": "no-exclamation", "level": "warning", "message": "exclamation mark in a status update",
+     "pattern": "(?<=\\w)!(?=\\s|$)", "flags": "m", "suggest": "a full stop"},
+    {"name": "intensifier", "terms": {"really": null}},
+    {"name": "long-sentence", "level": "error", "weight": 5},
+    {"name": "qa-pair", "enabled": false}
+  ]
+}

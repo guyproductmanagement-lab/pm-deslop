@@ -1,0 +1,299 @@
+;; Fixture corpus for scripts/deslop_lint.py, read by tests/test_lint.py.
+;;
+;; Format:
+;;   [BAD <rule>]           the block below MUST trip <rule>
+;;   [GOOD <rule>]          the block below MUST NOT trip <rule> (a near miss)
+;;   [FIX <rule>]           the text above "=>" becomes the text below it under --fix
+;;   options after the rule: fmt=md|html
+;;
+;; A block runs to the next header. Comments start with ";;", not "#", because "#" is a
+;; markdown heading and headings are fixture material here.
+;;
+;; Every rule owes this file a BAD block and a GOOD near miss; the tests fail if one is
+;; missing. Deleting a fixture to quiet the tool is the failure this file exists to stop.
+;; Fix the rule.
+
+;; --------------------------------------------------------------------------- punctuation
+
+[BAD em-dash]
+The export is partial \u2014 two columns come back empty.
+
+[BAD em-dash]
+The parser\u2014the old one\u2014still runs.
+
+[BAD em-dash fmt=html]
+<p>The export is partial &mdash; two columns come back empty.</p>
+
+[GOOD em-dash]
+The 2026-03-31 run returned 4,212 rows, pages 3-5.
+
+[GOOD em-dash]
+The desk is open 9 – 17 on weekdays.
+
+;; a dash between two numbers or an en dash is a range: lint flags the em dash, fix leaves both
+[FIX em-dash]
+The 2019 — 2023 data is in. Paris – London is full. The export is partial — two columns are empty.
+=>
+The 2019 — 2023 data is in. Paris – London is full. The export is partial; two columns are empty.
+
+;; a lone dash before a full clause becomes a semicolon, never a comma splice
+[FIX em-dash]
+Sorry for the delay \u2014 we know it hurt.
+=>
+Sorry for the delay; we know it hurt.
+
+;; a dash before a phrase, and two dashes around an aside, become commas
+[FIX em-dash]
+The parser is old \u2014 but it works. We shipped it \u2014 the old one \u2014 on Friday.
+=>
+The parser is old, but it works. We shipped it, the old one, on Friday.
+
+[BAD curly-quote]
+It\u2019s the owner\u2019s call.
+
+[GOOD curly-quote]
+It's the owner's call.
+
+[FIX curly-quote]
+It\u2019s the owner\u2019s call.
+=>
+It's the owner's call.
+
+[BAD spaced-hyphen]
+The report is late - the parser timed out twice.
+
+[GOOD spaced-hyphen]
+# Release 4 - export fixes
+
+| Step - one | Step - two |
+
+Pages 3 - 5 were blank.
+
+;; --------------------------------------------------------------------------- filler
+
+[BAD filler]
+We read the table in order to check the owner field.
+
+[GOOD filler]
+We read the table to check the owner field. Put them in order, to start.
+
+[FIX filler]
+In order to ship, we utilize the old parser prior to the merge.
+=>
+To ship, we use the old parser before the merge.
+
+[BAD throat-clearing]
+It is worth noting that the cache resets at midnight.
+
+[GOOD throat-clearing]
+Note the cache resets at midnight. It is worth a look.
+
+[FIX throat-clearing]
+It is worth noting that the cache resets at midnight. We checked twice.
+=>
+The cache resets at midnight. We checked twice.
+
+[BAD signposting]
+The import works. Additionally, it handles tabs.
+
+[BAD signposting]
+- **Scale:** Moreover, it handles large files.
+
+[GOOD signposting]
+The import works, and it handles tabs additionally to commas.
+
+[FIX signposting]
+The import works. Furthermore, it handles tabs.
+=>
+The import works. It handles tabs.
+
+;; --------------------------------------------------------------------------- vocabulary
+
+[BAD ai-vocab]
+Let us delve into the results.
+
+[BAD ai-vocab]
+The new build plays a crucial role in the release.
+
+[GOOD ai-vocab]
+The robustness test and the delved-for file names are code words here, see `robust`.
+
+[BAD hedge]
+The fix may potentially slow the import.
+
+[BAD hedge]
+Arguably, the old export was better.
+
+[GOOD hedge]
+The fix may slow the import by 4 seconds.
+
+[FIX hedge]
+The fix could potentially slow the import.
+=>
+The fix could slow the import.
+
+[BAD intensifier]
+The new export is very fast.
+
+[GOOD intensifier]
+The new export takes 2 seconds, down from 9. Everything is in the delivery folder.
+
+;; --------------------------------------------------------------------------- chatbot residue
+
+[BAD chatbot-closer]
+The export runs nightly. I hope this helps!
+
+[GOOD chatbot-closer]
+The export runs nightly. It helps the team that reads it each morning.
+
+[FIX chatbot-closer]
+The export runs nightly. I hope this helps you. It writes to the shared folder.
+=>
+The export runs nightly. It writes to the shared folder.
+
+[FIX chatbot-closer]
+Hope this helps!
+The export runs nightly.
+=>
+
+The export runs nightly.
+
+;; fix never deletes a sentence that holds a number, a name or more than the sign-off
+[FIX chatbot-closer]
+Thanks for the quick review. I hope this helps. Let me know if you can approve the rollout to the 3 EU regions by Friday. I hope this helps the team in Berlin hit its 99.9% SLA. I hope this helps with the rollout plan.
+=>
+Thanks for the quick review. Let me know if you can approve the rollout to the 3 EU regions by Friday. I hope this helps the team in Berlin hit its 99.9% SLA. I hope this helps with the rollout plan.
+
+[BAD sign-off]
+Thanks for the review. Let me know if you have any questions.
+
+[GOOD sign-off]
+Tell me by Friday whether the rollout can start.
+
+[BAD chatbot-opener]
+Great question! The export runs nightly.
+
+[BAD chatbot-opener]
+As an AI language model, I cannot browse.
+
+[GOOD chatbot-opener]
+The question was a good one: the export runs nightly.
+
+[GOOD chatbot-opener]
+As an AI researcher, I spent ten years on ranking. I'd be happy to review the draft.
+
+[BAD stock-opener]
+I hope this email finds you well. The export runs nightly.
+
+;; --------------------------------------------------------------------------- structure
+
+[BAD negative-parallelism]
+It's not just a faster export, it's a new way to work.
+
+[BAD negative-parallelism]
+This is not only about speed, but about trust.
+
+[GOOD negative-parallelism]
+It's not fast, and the docs do not say why. Not only the export broke.
+
+[BAD weasel]
+Experts say the new format is safer.
+
+[GOOD weasel]
+The vendor's docs say the new format is safer.
+
+[BAD vague-quantifier]
+A number of rows came back empty.
+
+[GOOD vague-quantifier]
+Twelve rows came back empty, the number we expected.
+
+[BAD vague-subject]
+Several customers asked for the export.
+
+[GOOD vague-subject]
+How many customers asked for the export? Three did.
+
+[BAD scene-opener]
+# Why this matters
+
+In today's fast-moving market, every team needs reports.
+
+[GOOD scene-opener]
+# Why this matters
+
+The export fails on files over 2 GB. Later in this page we cover what teams in today's setup do.
+
+[BAD bold-lead-ins]
+- **Speed:** the export is quicker
+- **Size:** files are smaller
+- **Cost:** it runs on one machine
+
+[GOOD bold-lead-ins]
+- **Speed:** the export is quicker
+- Files are smaller
+- It runs on one machine
+
+[BAD emoji-bullet]
+- \u2705 Export works
+- \U0001f680 Import is faster
+
+[GOOD emoji-bullet]
+- Export works \u2705
+- Import is faster
+
+;; --------------------------------------------------------------------------- length
+
+[BAD long-sentence]
+The nightly export reads every table in the reporting database and writes one file per table to the shared folder where the finance team picks it up each morning before their standing review meeting starts at nine.
+
+[GOOD long-sentence]
+The nightly export reads every table in the reporting database. It writes one file per table to the shared folder. The finance team picks it up each morning before their review at nine.
+
+[BAD long-bullet]
+- The nightly export reads every table in the reporting database and writes one file per table to the shared folder where the finance team picks it up each morning before their standing review meeting starts at nine sharp every weekday without fail.
+
+[GOOD long-bullet]
+- The nightly export writes one file per table to the shared folder
+
+[BAD compound-bullet]
+- The export runs nightly, and it writes to the shared folder
+
+[GOOD compound-bullet]
+- The export and the import run nightly
+
+[BAD multi-sentence-bullet]
+- The export runs every night at two in the morning. It writes one file per table to the shared folder.
+
+[BAD multi-sentence-bullet]
+- **ETAs:** ETAs land within 7 minutes. Customers see them in the tracking page.
+
+[GOOD multi-sentence-bullet]
+- Export: nightly. Import: hourly.
+
+[GOOD multi-sentence-bullet]
+- **ETAs:** within 7 minutes. Shown on the tracking page.
+
+;; --------------------------------------------------------------------------- rhythm
+
+[BAD same-start]
+The export runs nightly. The import runs hourly. The report runs weekly.
+
+[GOOD same-start]
+The export runs nightly. An import runs hourly. The report runs weekly.
+
+[BAD even-length]
+The export runs every night at two. The import runs every hour on the hour. The report goes out each Monday morning. The audit log rolls over every week. The cache clears itself every single day.
+
+[GOOD even-length]
+The export runs every night at two, after the backup job finishes and the disk check passes. Then the import. The report goes out each Monday morning. The audit log rolls over every week. Done.
+
+;; --------------------------------------------------------------------------- after a link
+
+[BAD chatbot-closer]
+The guide is at https://example.test/guide. I hope this helps!
+
+[FIX chatbot-closer]
+The guide is at https://example.test/guide. I hope this helps!
+=>
+The guide is at https://example.test/guide.

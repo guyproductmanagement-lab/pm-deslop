@@ -1,0 +1,91 @@
+{
+  "name": "deslop",
+  "version": "0.2.1",
+  "description": "Cut AI voice from text without losing a fact. Lints and scores prose 0 to 100 against a rule file you can extend, fixes the safe swaps, checks that no fact was lost or invented in a rewrite, flags one thing called by two names, and learns from your corrections. An opt-in gate blocks a send or the end of a turn until the exact text has a passing receipt.",
+  "author": {
+    "name": "guyproductmanagement-lab"
+  },
+  "homepage": "https://github.com/guyproductmanagement-lab/deslop",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "lint",
+    "ai-voice",
+    "prose",
+    "fact-check",
+    "hooks",
+    "skill"
+  ],
+  "userConfig": {
+    "lint_hook": {
+      "type": "boolean",
+      "title": "Lint files Claude writes",
+      "description": "After each Write, Edit or MultiEdit of a prose file, lint the changed lines and hand the findings to Claude to fix. Never blocks.",
+      "required": false,
+      "default": false
+    },
+    "gate": {
+      "type": "boolean",
+      "title": "Send gate",
+      "description": "Deny a send (tools matching send_tools) or a clipboard copy whose text has no passing receipt, and block the end of a turn while a file Claude wrote under gate_paths has none. Run deslop.py check to get a receipt.",
+      "required": false,
+      "default": false
+    },
+    "send_tools": {
+      "type": "string",
+      "title": "Tools that send",
+      "description": "Regex over MCP tool names that the gate treats as a send. The hook sees only Bash, PowerShell and mcp__ tools.",
+      "required": false,
+      "default": "(?i)^mcp__(?!.*(?:^|_)(?:get|list|read|search|fetch|find|query)_).*(send|post|reply|publish|comment|message)"
+    },
+    "gate_paths": {
+      "type": "string",
+      "title": "Gated files",
+      "description": "Comma-separated globs over absolute paths, such as */drafts/*. Prose files Claude writes here need a receipt before the turn ends. Empty: the stop gate holds no file.",
+      "required": false,
+      "default": ""
+    },
+    "min_words": {
+      "type": "string",
+      "title": "Shortest gated text",
+      "description": "Outbound text with fewer words than this is not gated.",
+      "required": false,
+      "default": "20"
+    },
+    "pass_mark": {
+      "type": "string",
+      "title": "Pass mark",
+      "description": "Score from 0 to 100 a text needs, with no error-level finding, to pass check.",
+      "required": false,
+      "default": "80"
+    },
+    "extensions": {
+      "type": "string",
+      "title": "File types the lint hook checks",
+      "description": "Comma-separated extensions.",
+      "required": false,
+      "default": ".md,.markdown,.txt"
+    },
+    "max_sentence_words": {
+      "type": "string",
+      "title": "Sentence word limit",
+      "description": "Words per prose sentence before long-sentence fires.",
+      "required": false,
+      "default": "30"
+    },
+    "max_bullet_words": {
+      "type": "string",
+      "title": "Bullet word limit",
+      "description": "Words per bullet before long-bullet fires. long-bullet is off unless a rules file or the strict preset turns it on.",
+      "required": false,
+      "default": "40"
+    },
+    "disable": {
+      "type": "string",
+      "title": "Rules to skip",
+      "description": "Comma-separated rule names. Run deslop.py rules for the names.",
+      "required": false,
+      "default": ""
+    }
+  }
+}

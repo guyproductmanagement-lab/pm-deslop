@@ -1,0 +1,14 @@
+{
+  "name": "deslop",
+  "description": "deslop: cut AI voice from text without losing a fact, learn from your corrections, and gate sends on a passing receipt.",
+  "owner": {
+    "name": "guyproductmanagement-lab"
+  },
+  "plugins": [
+    {
+      "name": "deslop",
+      "source": "./plugins/deslop",
+      "description": "Lint, score and fix AI voice in prose, check that a rewrite kept every fact and invented none, learn from your corrections, and gate sends on a receipt."
+    }
+  ]
+}
