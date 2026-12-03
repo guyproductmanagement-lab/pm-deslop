@@ -315,7 +315,10 @@ def _fix_em_dash(m):
     left_edge = max((x.end() for x in _SENT_EDGE.finditer(s, lo, m.start())), default=lo)
     right_edge = _SENT_EDGE.search(s, m.end(), hi)
     sentence = s[left_edge:right_edge.start() if right_edge else hi]
-    if len(EM_DASHES.findall(sentence)) >= 2:
+    # Two dashes are enough to call it an aside; stop there instead of counting every dash in
+    # the window, which made a long run of dashes slow.
+    first = EM_DASHES.search(sentence)
+    if first and EM_DASHES.search(sentence, first.end()):
         return ", "
     kind = _dash_clause(sentence[m.end() - left_edge:])
     if kind == "phrase":
