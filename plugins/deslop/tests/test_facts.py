@@ -343,6 +343,13 @@ class FactParity(unittest.TestCase):
                 with self.subTest(rule=s["name"], bad=bad[:40]):
                     self.assertEqual([n for n in names if n.lower() in lit], [])
 
+    def test_a_dropped_number_with_a_unit_is_not_hidden_by_the_same_number_elsewhere(self):
+        before = "The migration took 2 weeks. We hired 2 engineers."
+        ok, rows = lost(before, "We hired 2 engineers.")
+        self.assertFalse(ok, rows)
+        ok, rows = lost(before, "The migration took two weeks. We hired 2 engineers.")
+        self.assertTrue(ok, rows)
+
     def test_a_changed_currency_unit_or_version_is_lost_and_new(self):
         cases = [
             ("The seat price is $5 per month, billed yearly.", "The seat price is €5 per month."),

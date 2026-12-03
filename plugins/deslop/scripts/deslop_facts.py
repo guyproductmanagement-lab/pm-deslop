@@ -458,6 +458,19 @@ def _num_fact(shown):
     return _vvalue(m), cur_of(m), strong_unit(m)
 
 
+_WORDS = re.compile(r"[A-Za-z]+")
+
+
+def _near_unit(text, start, words=4):
+    """A unit word among the first few words after a number: "3 business days" still counts its
+    days, so dropping "2 weeks" is not hidden by a "2 engineers" left elsewhere."""
+    for w in _WORDS.findall(text, start, start + 60)[:words]:
+        u = UNIT_CANON.get(w.lower())
+        if u:
+            return u
+    return None
+
+
 NAME_TOKENS = re.compile(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*")
 
 
@@ -469,9 +482,11 @@ class AfterIndex:
         self.text = after_n
         self.nums = {}
         for m in VNUMBER.finditer(after_n):
-            self.nums.setdefault(_vvalue(m), []).append((cur_of(m), strong_unit(m)))
+            self.nums.setdefault(_vvalue(m), []).append(
+                (cur_of(m), strong_unit(m) or _near_unit(after_n, m.start())))
         for m in WORD_NUM.finditer(after_n):
-            self.nums.setdefault(str(WORD_NUMBERS[m.group(1).lower()]), []).append(("", None))
+            self.nums.setdefault(str(WORD_NUMBERS[m.group(1).lower()]), []).append(
+                ("", _near_unit(after_n, m.start())))
         self.names, self.lower_names = set(), set()
         n = max(1, min(longest_name, 12))
         for run in NAME_TOKENS.finditer(after_n):
@@ -493,7 +508,7 @@ class AfterIndex:
         v = _norm(value)
         if kind == "number":
             val, cur, unit = _num_fact(value)
-            return any((not cur or c == cur) and (unit is None or u is None or u == unit)
+            return any((not cur or c == cur) and (unit is None or u == unit)
                        for c, u in self.nums.get(val, ()))
         if kind == "name":
             if v in self.names:
