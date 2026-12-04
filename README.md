@@ -96,7 +96,7 @@ It is one folder of Python with no dependencies, so it runs alone as a CLI too.
 What sets it apart from a banlist:
 
 - Fact checks in both directions: a cut may not drop or change a number (with its sign, bound, rate, currency, unit and what it counts), date, id, version, name, link, path or quote, swap two values between two subjects, or flip a negation
-- A rewrite may not add a fact that no source holds, or pair a number with another noun ("4 hours" where the source says "4 minutes")
+- A rewrite may not add a fact that no source holds, pair a number with another noun ("4 hours" where the source says "4 minutes") or another sign, bound or rate, or trade two of a source's values between their subjects
 - A send gate: `check` writes a receipt keyed by a hash of the text
 - A hook holds a send, a clipboard copy or the end of a turn until the text has that receipt
 - A learning loop that unlearns: unused rules expire and overridden rules retire

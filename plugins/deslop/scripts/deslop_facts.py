@@ -647,6 +647,7 @@ _PREV_STOP = re.compile(r"[.!?;:|\n(]")
 _RATE_TOK = re.compile(r"/|\d[\d.,]*|[A-Za-z][A-Za-z'’-]*")
 _RATE_STOP = re.compile(r"[.!?;:|,()\n]")
 _PERIODS = {"d", "wk", "mo", "yr", "h", "min", "s", "ms"}
+_RATE_HINT = re.compile(r"/|\b(?i:per|every|each|an?|hourly|daily|weekly|monthly|quarterly|yearly|annually)\b")
 _PERIOD_WORDS = {"quarter": "qtr", "annum": "yr", "sprint": "sprint"}
 _NOT_RATE_AFTER = {"ago", "later", "earlier", "before", "after", "from", "since", "back", "or"}
 # "$49 monthly" is "$49 a month"; "4,800 monthly active users" is no rate, a noun follows it.
@@ -666,7 +667,7 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
     """(sign, direction, bound, weak bound, rate) of the number at text[start:end]; see above.
     rate_at: where its rate is read, past the high end of a range ("3-5 weeks per region").
     span: also return where the words that set them start ("fell 2 points", "at least 5")."""
-    base = max(0, start - 60)
+    base = max(0, start - 32)
     seg = text[base:start]
     cut = None
     for cut in _PREV_STOP.finditer(seg):
@@ -713,7 +714,11 @@ def _rate(text, end, span=False):
     "a month ago" is no rate. span: also return where the rate ends."""
     seg = text[end:end + 80]
     stop = _RATE_STOP.search(seg)
-    toks = list(_RATE_TOK.finditer(seg[:stop.start()] if stop else seg))
+    if stop:
+        seg = seg[:stop.start()]
+    if not _RATE_HINT.search(seg):
+        return (frozenset(), end) if span else frozenset()
+    toks = list(_RATE_TOK.finditer(seg))
     out, i, skipped, last = set(), 0, 0, 0
     while i < len(toks):
         t = toks[i].group(0).lower()
@@ -786,7 +791,7 @@ class Num:
     """One number as the fact check reads it. ctx: {stem: word} of the other words in its clause,
     for telling two subjects apart (see _swaps)."""
     __slots__ = ("val", "cur", "unit", "pct", "ord", "words", "label", "shown", "bare",
-                 "sign", "dir", "cmp", "weak", "rate", "ctx")
+                 "sign", "dir", "cmp", "weak", "rate", "ctx", "pos")
 
     def __init__(self, val, cur, unit, pct, ord_, words, label, shown, bare, parts=("", "", "", False,
                                                                                    frozenset()), ctx=None):
@@ -794,6 +799,7 @@ class Num:
         self.words, self.label, self.shown, self.bare = words, label, shown, bare
         self.sign, self.dir, self.cmp, self.weak, self.rate = parts
         self.ctx = ctx or {}
+        self.pos = 0
 
     def key(self):
         return (self.val, self.cur, self.unit, self.pct, self.ord, self.words, self.label,
@@ -966,6 +972,7 @@ def number_occurrences(text, after=False):
             shown = text[qstart:start] + shown
         out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare, parts,
                        clauses.words(start)))
+        out[-1].pos = start
     return out
 
 
@@ -984,7 +991,7 @@ def date_occurrences(text):
     out = []
     for a, _b, raw, cands in hits:
         n = Num(tuple(cands), "", None, False, False, (), (), raw, raw)
-        n.ctx = clauses.words(a)
+        n.ctx, n.pos = clauses.words(a), a
         out.append(n)
     return out
 
@@ -1153,6 +1160,24 @@ def lost_numbers(before, after):
                      lambda b, q: b.val != q.val and _num_match(b, q, value=False))
     for b, q in swapped:
         out.append((f"{b.shown} (swapped with {q.shown})", b.bare))
+    return out
+
+
+def swap_keepers(before, after):
+    """[(kind, a, b, q)]: each number or date a of AFTER that keeps a fact b of BEFORE which AFTER
+    swapped with q (see _swaps). The added-fact check reads the sources as BEFORE."""
+    out = []
+    bn, an = number_occurrences(before), number_occurrences(after, after=True)
+    by_val = {}
+    for a in an:
+        by_val.setdefault(a.val, []).append(a)
+    for b, q in _swaps(bn, lambda b: by_val.get(b.val, ()), _num_match,
+                       lambda b, q: b.val != q.val and _num_match(b, q, value=False)):
+        out += [("number", a, b, q) for a in by_val.get(b.val, ()) if _num_match(b, a)]
+    bd, ad = date_occurrences(before), date_occurrences(after)
+    for b, q in _swaps(bd, lambda b: ad, lambda b, a: date_ok(b.val, a.val),
+                       lambda b, q: not date_ok(b.val, q.val)):
+        out += [("date", a, b, q) for a in ad if date_ok(b.val, a.val)]
     return out
 
 
@@ -1650,6 +1675,7 @@ def date_ok(cands, src_dates):
 class Sources:
     def __init__(self, texts):
         raw = "\n".join(texts)
+        self.raw = raw
         self.hay = fold(raw)
         self.numbers = set()
         self.units = {}       # value -> {unit}: "4 minutes" gives 4 -> {"min"}
@@ -1994,12 +2020,20 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             ok = srcs.has_text(key) or srcs.has_text("version " + key[1:])
         elif kind == "name" and " " not in key:
             # "Ad spend: $40k" from "We spent $40k on ads": one word, singular or plural.
-            ok = any(srcs.has_text(k) for k in (key, key + "s", key + "es", key[:-1] if key.endswith("s") else key))
+            forms = (key, key + "s", key + "es", key[:-1] if key.endswith("s") else key)
+            ok = any(srcs.has_text(k) for k in forms)
         else:
             ok = srcs.has_text(key)
         if not ok:
             new.append((no, kind, item, line))
     lines = rewrite.splitlines()
+    # A number or date the sources say of one subject, put with another: "Onboarding takes 14 days
+    # and review takes 3 days" in a source, the 14 and the 3 traded in the rewrite.
+    for kind, a, b, q in swap_keepers(srcs.raw, rewrite):
+        no = rewrite.count("\n", 0, a.pos) + 1
+        own = [w for k, w in b.ctx.items() if k not in q.ctx]
+        new.append((no, kind, f'{a.shown} (swapped with {q.shown}: a source says it with "{own[0]}")',
+                    lines[no - 1] if no <= len(lines) else ""))
     seen = set()
     scanned, subjs = _scan(rewrite)
     counts = _polarity_counts(rewrite, None, scanned)

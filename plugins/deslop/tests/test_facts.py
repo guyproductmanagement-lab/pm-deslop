@@ -753,6 +753,11 @@ class NumberParts(unittest.TestCase):
                 ("Beta starts May 4, 2026 and GA starts May 18, 2026.", "Beta starts May 18, 2026 and GA starts May 4, 2026.")):
             with self.subTest(before=before[:40]):
                 self.assert_lost(before, after)
+                if "Support tickets" not in before:
+                    self.assertNotEqual(new_facts(after, before), [])
+        self.assertIn(("number", '14 days (swapped with 3 days: a source says it with "Onboarding")'),
+                      new_facts("Onboarding takes 3 days and security review takes 14 days.",
+                                "Onboarding takes 14 days and security review takes 3 days."))
         ok, rows = lost("Onboarding takes 14 days and security review takes 3 days.",
                         "Onboarding takes 3 days and security review takes 14 days.")
         self.assertIn("    14 days (swapped with 3 days)", rows)
@@ -769,6 +774,7 @@ class NumberParts(unittest.TestCase):
                 ("NPS is 42 this quarter, up from 35.", "NPS rose from 35 to 42 this quarter.")):
             with self.subTest(before=before[:40]):
                 self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
 
     def test_a_label_line_and_a_sentence_say_the_same_number(self):
         for before, after in (("The budget is $120,000.", "Budget: $120,000."),
