@@ -24,7 +24,7 @@ jobs:
 
       - name: Run the tests
         shell: bash
-        run: python -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests
+        run: python -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests
 
   validate:
     runs-on: ubuntu-latest

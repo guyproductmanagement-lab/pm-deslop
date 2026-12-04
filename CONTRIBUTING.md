@@ -5,12 +5,12 @@ Thanks for helping. Keep changes small and tested.
 1. For a new rule or a behavior change, open an issue first
 2. A new default rule needs a `why`, a bad example that fires and a good near miss that does not, in `rules/default.json`
 3. Run it on a few human-written READMEs before you propose it; say how many times it fired
-4. Bump `version` in `plugins/deslop/.claude-plugin/plugin.json` on every change, or users keep the old copy
+4. Bump `version` in `plugins/deslop/.claude-plugin/plugin.json` once in each pull request that changes the plugin, or users keep the old copy
 5. Before you open a pull request, run from the repo root:
 
    ```bash
-   python3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
-   py -3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
+   python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
+   py -3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
    claude plugin validate --strict .
    claude plugin validate --strict plugins/deslop
    ```

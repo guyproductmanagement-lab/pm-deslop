@@ -7,7 +7,7 @@ deslop cuts AI voice from text without losing a fact. Unlike a banlist, it check
 
 ## Example
 
-An invented draft, `before.md`:
+An invented draft, `before.md`, one line in the file, wrapped here to fit:
 
 ```text
 Great question! In today's fast-paced world, every team needs reliable exports. The new nightly
@@ -153,6 +153,15 @@ py -3 plugins/deslop/scripts/deslop.py draft.md       # Windows
 ```
 
 On Windows, `python3` is often a Microsoft Store stub that prints "Python was not found"; `py -3` is the Python launcher that the python.org installer adds. Below, `deslop.py` means either command.
+
+### Uninstall
+
+```bash
+claude plugin uninstall deslop@deslop
+claude plugin marketplace remove deslop
+```
+
+deslop keeps its receipts, salt, corrections, learned rules and accepted text in `~/.deslop/` (or your `DESLOP_HOME`); delete that folder to remove them too. The CLI needs no uninstall: delete the clone.
 
 ## Commands
 
