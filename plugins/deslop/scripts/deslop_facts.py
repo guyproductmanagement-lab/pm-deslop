@@ -13,10 +13,11 @@ added(rewrite, sources)  every fact it reads in the REWRITE is in one of the sou
 Why a fact set and not a diff: a diff says what changed, not whether it mattered. Dropping
 "in order to" and dropping "1,204,517" are the same edit to a diff and opposite edits here.
 
-Facts: ids (ABC-123), dates, percentages, URLs, file paths, inline code, every number (list
-markers aside), names (multi-word capitalised names, a capitalised word inside a sentence, an
+Facts: ids (ABC-123), dates, percentages, percentiles (p95), URLs, file paths, inline code, every
+number (list markers aside; "once", "twice" and "thrice" before a period), names (multi-word capitalised names, a capitalised word inside a sentence, an
 acronym), double-quoted strings (somebody's own words never change), and negations: "does not
-support SSO" turned into "supports SSO" is a changed fact.
+support SSO" turned into "supports SSO" is a changed fact. A table row or "- Item: value" line
+whose label is on both sides must keep its values cell by cell (see row_changes).
 
 Both checks read a number with the noun after it. On the cut side, "40 teams" is kept only by a
 40 that still counts teams: a "40 seats" or "$40" left elsewhere does not keep it, and numbers
@@ -141,6 +142,17 @@ _ONES = {w: i for i, w in enumerate("one two three four five six seven eight nin
 # "twenty-five" and "twenty five" are one number, 25, not 20 and 5.
 WORD_NUM = re.compile(r"\b((?:" + "|".join(_TENS) + r")[- ](?:" + "|".join(_ONES) + r")|"
                       + "|".join(sorted(WORD_NUMBERS, key=len, reverse=True)) + r")\b", re.I)
+
+
+# "twice a year" is "2 times a year", "twice as fast" is "2x as fast": read only before a period
+# or "as", since "once the patch ships" and "asked for it twice." count nothing.
+FREQ_WORD = re.compile(r"(?i)\b(?:(twice|thrice)|(once))(?=[ \t]+(?:a|an|per|every|each|as|daily|weekly|"
+                       r"monthly|quarterly|yearly|annually)\b)")
+FREQ_VALUE = {"once": "1", "twice": "2", "thrice": "3"}
+
+
+def _freq_value(m):
+    return FREQ_VALUE[(m.group(1) or m.group(2)).lower()]
 
 
 def word_value(w):
@@ -285,6 +297,10 @@ def _opener_kept(w, before, after):
     return any(forms & base_forms(x) for x in words_)
 
 
+# Prefixes written as a capitalised word before a hyphen: "Pre-2023 accounts", "Post-GA".
+_PREFIX_WORDS = {"pre", "post", "mid", "non", "anti", "multi", "sub", "semi", "co", "re", "un"}
+
+
 def plain_word(word, lowers=frozenset()):
     """A capitalised word that reads as an ordinary word, not a name, when it opens a sentence: a
     frequent English word or an inflection of one, one ending in -ing or -ed, an adverb made from
@@ -292,7 +308,7 @@ def plain_word(word, lowers=frozenset()):
     from 1,800 to 2,500", "Reduce churn"), or one the same text writes in lower case elsewhere
     ("Deploy it." next to "the deploy")."""
     w = strip_poss(word).lower()
-    return (w in LEAD or w in WORD_NUMBERS or w in lowers or _NOT_NAME_TAIL.search(w) is not None
+    return (w in _PREFIX_WORDS or w in LEAD or w in WORD_NUMBERS or w in lowers or _NOT_NAME_TAIL.search(w) is not None
             or is_common(w) or w in rule_words() or _adverb(w) or w in _DIR_OF)
 
 
@@ -370,14 +386,29 @@ def _strong_name(w):
     return any(c.isupper() or c.isdigit() for c in w[1:])
 
 
+# A weekday and its short forms: one name.
+WEEKDAYS = [("Monday", "Mon"), ("Tuesday", "Tue", "Tues"), ("Wednesday", "Wed"),
+            ("Thursday", "Thu", "Thur", "Thurs"), ("Friday", "Fri"), ("Saturday", "Sat"), ("Sunday", "Sun")]
+_WEEKDAY_OF = {w.lower(): i for i, ws in enumerate(WEEKDAYS) for w in ws}
+
+
+def _weekday(word):
+    return _WEEKDAY_OF.get(str(word).strip().rstrip(".").lower())
+
+
 def known_names(extra=()):
     return {n.strip().lower() for n in extra if str(n).strip()}
 
 
 # --------------------------------------------------------------------------- verify: facts may not leave
 
+# A percentile names what a latency is of: "p95 latency" is not "p99 latency". p50 and up only:
+# "P0" to "P4" are priorities.
+PERCENTILE = re.compile(r"(?<![\w.])[pP](?:[5-9][0-9](?:\.[0-9]+)?|999?)(?!\w|\.\d)")
+
 FACTS = [
     ("id", TICKET),
+    ("percentile", PERCENTILE),
     # ISO dates, and a month with its day ("March 3", "3 March", "Mar 3rd, 2026"): the month is
     # part of the date, never a name of its own. Capitalised months only, so "may 3" stays words.
     ("date", re.compile(r"\b[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?\b"
@@ -675,8 +706,9 @@ def _head_words(text, pos):
     for i, t in enumerate(toks):
         t = t.strip("-'’")
         lt = t.lower()
-        if not t or _stop_word(lt) or len(out) >= HEAD_WORDS or lt in VERB_AFTER or \
-                (money and lt in VERB_AFTER_VALUE):
+        if not t or _stop_word(lt) or len(out) >= HEAD_WORDS or lt in VERB_AFTER or lt in _CMP_DOWN or \
+                lt in _CMP_UP or \
+                (money and (lt in VERB_AFTER_VALUE or (lt in _DIR_NOUN and text[pos - 1:pos] == "%"))):
             break
         # "$49 monthly" counts no "monthly": it is the rate (see _rate); in "99.95% monthly uptime"
         # the noun is "uptime".
@@ -815,6 +847,16 @@ _CMP_TRAIL = re.compile(r"\+(?![\w$])|[ \t]+(?:or|and)[ \t]+(?:(more|later|above
 _TO_NEXT = re.compile(r"[ \t]+to[ \t]+(?:(?i:version|ver\.?|release)[ \t]+|[vV](?=\d))?"
                       r"[-+\u2212$\u20ac\u00a3\u00a5]?\d")
 _VERSION_WORDS = {"version", "versions", "ver", "v", "release"}
+# Speed and length words are left out: "12% longer" and "12 percent slower" say the same thing.
+_CMP_DOWN = {"lower", "less", "cheaper", "fewer", "smaller"}
+_CMP_UP = {"higher", "more", "greater", "pricier", "larger", "bigger"}
+# A change said as a noun after a percent: "6% growth" is "up 6%", "a 2% drop" is "down 2%".
+_DIR_NOUN = {"growth": "up", "increase": "up", "gain": "up", "rise": "up", "jump": "up", "uplift": "up",
+             "lift": "up", "drop": "down", "decline": "down", "decrease": "down", "fall": "down",
+             "dip": "down", "reduction": "down", "cut": "down", "loss": "down"}
+_DIR_NOUN_AFTER = re.compile(r"[ \t]+(" + "|".join(sorted(_DIR_NOUN)) + r")\b", re.I)
+_CMP_AFTER = re.compile(r"[ \t]+(" + "|".join(sorted(_CMP_DOWN | _CMP_UP)) + r")\b(?![ \t]+(?:than[ \t]+)?(?:\d|\$))",
+                        re.I)
 _WILD = re.compile(r"(?:\.[xX*])+(?![\w])")
 _PRICE_FLOOR = {("start", "at"), ("starts", "at"), ("starting", "at"), ("started", "at"), ("begin", "at"),
                 ("begins", "at"), ("beginning", "at"), ("starting", "from"), ("start", "from"),
@@ -910,7 +952,15 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
         # "Plans start at $49", "Pricing: from $49 per month": the lowest price, not the price.
         cmp_, used, price_floor = "ge", (2 if tuple(prev[-2:]) in _PRICE_FLOOR else 1), True
     direction = ""
-    if not cmp_ or weak:
+    cw = _CMP_AFTER.match(text, end)
+    if cw and not cmp_:
+        # "$3 lower per seat", "$3 less than Asana": the comparison word says which way.
+        direction = "down" if cw.group(1).lower() in _CMP_DOWN else "up"
+    if not direction and re.search(r"%|percent", text[start:end + 9]):
+        dn = _DIR_NOUN_AFTER.match(text, end)
+        if dn:
+            direction = _DIR_NOUN[dn.group(1).lower()]
+    if not direction and (not cmp_ or weak):
         n = len(prev) - 1
         if n >= 0 and prev[n] in ("by", "to"):
             n -= 1
@@ -936,6 +986,8 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
 
 _BILLED = re.compile(r",[ \t]*(?:billed|paid|charged|invoiced|renewed)[ \t]+"
                      r"([a-z]+ly|(?:per|every|each|a|an)[ \t]+[a-z]+)\b", re.I)
+_BILLED_WHEN = re.compile(r"[ \t]+(?:when|if)[ \t]+(?:billed|paid|charged|invoiced|renewed)[ \t]+"
+                          r"([a-z]+ly|(?:per|every|each|a|an)[ \t]+[a-z]+)\b", re.I)
 
 
 # Verbs of duration that open a clause after a value: "v6.0 takes about an hour".
@@ -954,6 +1006,11 @@ def _rate(text, end, span=False):
     billed = _BILLED.match(seg, stop.start()) if stop else None
     if stop:
         seg = seg[:stop.start()]
+    if not billed:
+        # "$12 per user per month when billed annually", "if paid yearly": the same term.
+        billed = _BILLED_WHEN.search(seg)
+        if billed:
+            seg = seg[:billed.start()]
     # "$960, billed annually", "$29 per seat, billed annually": the billing term after a comma.
     bp = None
     if billed:
@@ -970,6 +1027,16 @@ def _rate(text, end, span=False):
         t = toks[i].group(0).lower()
         nxt = toks[i + 1].group(0) if i + 1 < len(toks) else ""
         after = toks[i + 2].group(0).lower() if i + 2 < len(toks) else ""
+        if t in _CMP_DOWN or t in _CMP_UP:
+            # "$3 less per seat per month": the comparison word sits between the value and its rate.
+            i += 1
+            continue
+        if t in ("per", "every", "each", "a", "an") and nxt.lower() == "calendar" and _period(after):
+            # "99.9% uptime each calendar month" is per month.
+            out.add(_period(after))
+            last = toks[i + 2].end()
+            i += 3
+            continue
         if t in ("per", "every", "each", "/") and nxt[:1].isalpha() and \
                 (t == "/" or not _stop_word(nxt.lower())):
             if nxt.lower() == "cent":
@@ -1145,12 +1212,19 @@ class _Clauses:
         # (pos, key, word) of facts blanked out of text that still say what a clause is about:
         # "10% of users on June 3".
         self._extras = sorted(extras)
-        bounds = sorted([(m.start(), m.end(), True) for m in (_ROW_END if rows else _CLAUSE_END).finditer(text)]
+        sorted_pos = sorted(positions)
+        # "and" after a piece with no fact joins two subjects of one clause: "Guided setup and
+        # template gallery ship in Q1"; after a fact it ends the clause: "Q1 for A and Q2 for B".
+        bounds = sorted([(m.start(), m.end(), "word" if m.group(0)[:1].isalpha() else True)
+                         for m in (_ROW_END if rows else _CLAUSE_END).finditer(text)]
                         + [(m.start(), m.end(), False) for m in _SOFT_END.finditer(text)])
         pieces, s = [], 0
         for a, b, hard in bounds:
             if a < s:
                 continue
+            if hard == "word":
+                hard = bisect.bisect_left(sorted_pos, a) > bisect.bisect_left(sorted_pos, s) or not \
+                    (b < len(text) and bisect.bisect_left(sorted_pos, b) < len(sorted_pos))
             pieces.append((s, a, hard))
             s = b
         pieces.append((s, len(text), True))
@@ -1318,6 +1392,8 @@ def number_occurrences(text, after=False):
         if not _head_words(text, m.end()):
             continue
         add(m.start(), m.end(), "1", "", None, False, False, m.group(0))
+    for m in FREQ_WORD.finditer(text):
+        add(m.start(), m.end(), _freq_value(m), "", "x", False, False, m.group(0))
     if after:
         for m in ORDINAL_WORD.finditer(text):
             add(m.start(), m.end(), str(ORDINAL_WORDS[m.group(1).lower()]), "", None, False, True, m.group(0))
@@ -1410,6 +1486,11 @@ def number_occurrences(text, after=False):
                 words_, soft = q.words, True
         out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare, parts, ctx))
         out[-1].pos, out[-1].soft = start, soft
+        if label and not out[-1].rate and (cur or pct):
+            # "Monthly burn: $1.1M" is $1.1M per month ("Weekly active teams: 1,800" counts teams).
+            per = {_PERIOD_ADV[w] for w in label_text.lower().split() if w in _PERIOD_ADV}
+            if per:
+                out[-1].rate = frozenset(per)
     # A value's companion of its own kind in its clause is no subject: in "Activation: from 61% to
     # 58%" the 58% moves with the 61% when the row is traded, so it cannot tell the rows apart. A
     # year or a named number ("Tier 2", "Q1 2026") still can.
@@ -1643,7 +1724,7 @@ _SUBJECT_NUM = re.compile(r"(?i)\b(?:version|release|tier|phase|stage|level|wave
 
 def name_swaps(before, after, names):
     """[(b, q)] for each name of BEFORE traded with another name between two subjects."""
-    bn = name_occurrences(before, names)
+    bn = _off_rows(name_occurrences(before, names), _shared_rows(before, after))
     if not bn:
         return []
     an = name_occurrences(after, {n.val for n in bn})
@@ -1734,6 +1815,11 @@ def _num_match(b, a, value=True, parts=True, noun=True):
             # "| Tier | Projects |" keeps "3 projects".
             return _in(other.words[0], lab.label) and all(
                 w in other.ctx for w in lab.label if _has_digit(w))
+        # "burn rate of $1.1M per month" and "$1.1M monthly burn": the noun one side puts after
+        # the number, the other says in the number's own clause.
+        for x, y in ((b, a), (a, b)):
+            if not x.words and not x.label and y.words and _word_in(y.words[0], x.ctx):
+                return True
         return False
     db, da = {w for w in bw if _has_digit(w)}, {w for w in aw if _has_digit(w)}
     if db and da and db != da:
@@ -1751,6 +1837,35 @@ def _num_match(b, a, value=True, parts=True, noun=True):
 
 def _has_digit(w):
     return any(c.isdigit() for c in w)
+
+
+def _shared_rows(before, after):
+    """[(start, end)] of the lines of before whose row label after also holds: their values are
+    checked by row_changes, cell by cell, not by word overlap."""
+    if "|" not in before and ":" not in before:
+        return []
+    br = labelled_rows(before)
+    if not br:
+        return []
+    ar = labelled_rows(after)
+    out = []
+    for k, (_l, _c, at, _h) in br.items():
+        if k in ar:
+            e = before.find("\n", at)
+            out.append((at, len(before) if e < 0 else e))
+    return sorted(out)
+
+
+def _off_rows(occ, spans):
+    if not spans:
+        return occ
+    import bisect  # noqa: PLC0415
+    starts = [a for a, _b in spans]
+
+    def inside(p):
+        i = bisect.bisect_right(starts, p) - 1
+        return i >= 0 and p < spans[i][1]
+    return [o for o in occ if not inside(o.pos)]
 
 
 def _swaps(bocc, cands, same, comparable):
@@ -1777,8 +1892,11 @@ def _swaps(bocc, cands, same, comparable):
             dbq, dqb = b.ctx.keys() - q.ctx.keys(), q.ctx.keys() - b.ctx.keys()
             if not dbq or not dqb:
                 continue
-            if all(a.ctx.keys() & dqb and not a.ctx.keys() & dbq for a in keepers[i]) and \
-                    all(a.ctx.keys() & dbq and not a.ctx.keys() & dqb for a in keepers[j]):
+            # Each keeper sits with a word only the other had and has lost one only its own had:
+            # "Guided setup and template gallery ship in Q1; upgrade prompts ship in Q2" with
+            # guided setup moved to Q2 is a trade, though "template gallery" stays with Q1.
+            if all(a.ctx.keys() & dqb and not dbq <= a.ctx.keys() for a in keepers[i]) and \
+                    all(a.ctx.keys() & dbq and not dqb <= a.ctx.keys() for a in keepers[j]):
                 out.append((b, q))
                 break
     return out
@@ -1862,6 +1980,10 @@ def _swap_pair(b, q):
     and "| SMB | 3.4% |" may be traded)."""
     if b.key() == q.key() or (b.val == q.val and _effective_dir(b) == _effective_dir(q)):
         return False
+    if b.unit and q.unit and b.unit != q.unit and (b.cur, b.pct, b.ord) == (q.cur, q.pct, q.ord):
+        # "Onboarding takes 2 weeks and review takes 3 days": a trade whatever the units, each
+        # value moving with its own unit.
+        return True
     if not _num_match(b, q, value=False, parts=False, noun=False):
         return False
     if b.words and q.words:
@@ -1900,7 +2022,7 @@ def lost_numbers(before, after):
     by_aval = {}
     for a in anums:
         by_aval.setdefault(a.val, []).append(a)
-    swapped = _swaps([b for b in bnums if b.key() not in lost],
+    swapped = _swaps(_off_rows([b for b in bnums if b.key() not in lost], _shared_rows(before, after)),
                      lambda b: by_aval.get(b.val, ()), _swap_keeps, _swap_pair)
     for b, q in swapped:
         out.append((f"{b.shown} (swapped with {q.shown})", b.bare))
@@ -1911,7 +2033,8 @@ def swap_keepers(before, after, names=frozenset()):
     """[(kind, a, b, q)]: each number, date or name a of AFTER that keeps a fact b of BEFORE which
     AFTER swapped with q (see _swaps). The added-fact check reads the sources as BEFORE."""
     out = []
-    bn, an = number_occurrences(before), number_occurrences(after, after=True)
+    rows = _shared_rows(before, after)
+    bn, an = _off_rows(number_occurrences(before), rows), number_occurrences(after, after=True)
     by_val = {}
     for a in an:
         by_val.setdefault(a.val, []).append(a)
@@ -1921,7 +2044,7 @@ def swap_keepers(before, after, names=frozenset()):
         an = name_occurrences(after, names)
         for b, q in name_swaps(before, after, names):
             out += [("name", a, b, q) for a in an if a.val == b.val]
-    bd, ad = date_occurrences(before), date_occurrences(after)
+    bd, ad = _off_rows(date_occurrences(before), rows), date_occurrences(after)
     for b, q in _swaps(bd, lambda b: ad, lambda b, a: date_ok(b.val, a.val),
                        lambda b, q: not date_ok(b.val, q.val)):
         out += [("date", a, b, q) for a in ad if date_ok(b.val, a.val)]
@@ -1933,7 +2056,7 @@ def lost_dates(before, after):
     "API freeze: May 4" and "Code freeze: May 18" with the two dates traded. A date gone or
     changed is caught by the date facts themselves."""
     bd, ad = date_occurrences(before), date_occurrences(after)
-    swapped = _swaps(bd, lambda b: ad, lambda b, a: date_ok(b.val, a.val),
+    swapped = _swaps(_off_rows(bd, _shared_rows(before, after)), lambda b: ad, lambda b, a: date_ok(b.val, a.val),
                      lambda b, q: not date_ok(b.val, q.val))
     return [(f"{b.bare} (swapped with {q.bare})", b.bare) for b, q in swapped] + \
         _mark_changes(bd, ad, lambda b, a: date_ok(b.val, a.val)) + \
@@ -1965,7 +2088,7 @@ class AfterIndex:
                     self.names.add(" ".join(toks[i:j]))
             self.lower_names.update(t.lower() for t in toks)
         self.tokens = {}
-        for kind in ("id", "date", "version"):
+        for kind in ("id", "date", "version", "percentile"):
             rx = dict(FACTS)[kind]
             self.tokens[kind] = {x.group(0).strip().lower() for x in rx.finditer(after_n)}
         # "Version 2.1" keeps "v2.1".
@@ -1979,6 +2102,13 @@ class AfterIndex:
             self.dates.update(h[3])
 
     def present(self, kind, value):
+        if kind == "name" and _weekday(value) is not None:
+            # "Thursday" kept as "Thu", "Monday through Friday" as "Mon to Fri".
+            return any(re.search(r"(?i)(?<![A-Za-z])" + re.escape(w) + r"\.?(?![A-Za-z])", self.text)
+                       for w in WEEKDAYS[_weekday(value)])
+        return self._present(kind, value)
+
+    def _present(self, kind, value):
         """Is this fact in the after text? A name must stand as its own token: "EU" inside "EUR"
         is not the same fact. A one-word name may change case: "Ship it" can become "we ship". A
         date may change its form. Numbers are matched one to one by lost_numbers()."""
@@ -2360,6 +2490,10 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                      for b, q in name_swaps(before, after, set(fb.get("name", ())) - gone)}
     if swapped_names:
         lost_by.setdefault("name", []).extend(swapped_names)
+    # A row whose label stands on both sides with another value in it.
+    changed_rows = dict(lost_rows(before, after))
+    if changed_rows:
+        lost_by["row"] = list(changed_rows)
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -2380,6 +2514,10 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                 tok = _allowed(turned_ids[v], allow_drop)
             if tok is None and kind == "name" and v in swapped_names:
                 tok = _allowed(swapped_names[v], allow_drop)
+            if tok is None and kind == "row":
+                # "--allow-drop 'May 4, 2026'" clears a row whose value holds that date.
+                tok = _allowed(changed_rows[v], allow_drop) or next(
+                    (t for t in allow_drop if _norm(t).strip() and _norm(t).strip() in _norm(changed_rows[v])), None)
             if tok is None:
                 kept.append(v)
             else:
@@ -2432,6 +2570,176 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
         return False, 2, lines
     lines.append(f"PASSED: {cut:.1f}% out, {kept_note}.")
     return True, 0, lines
+
+# --------------------------------------------------------------------------- rows: a label holds its values
+# A table row or a "- Item: value" line is read by its structure, not by word overlap: when its
+# label (the first cell or the item) stands on both sides, the values in its row must be the same
+# values, cell by cell (by column header when both tables have one). A label on both sides with
+# another value is a changed fact, whatever the other rows hold: "| Audit Logs | Q3 2027 |" turned
+# into "| Audit Logs | Q4 2027 |" while another row still says Q3 2027. Rows on one side only, and
+# prose turned into a table or back, keep the other checks.
+
+_TABLE_SEP = re.compile(r"^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$")
+_LIST_ROW = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P<label>[^:|()\n]{1,60}?)"
+                       r"[ \t]*:[ \t]+(?P<val>\S[^\n]*?)[ \t]*$")
+# A token with letters then a digit names a value of its own: "P0", "Sev3", "p95", "E5", "v2".
+_CODE_TOK = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{1,6}[0-9][A-Za-z0-9.]*(?![A-Za-z0-9])")
+
+
+def _row_key(label):
+    """A row label as both sides are matched on: case, spaces and emphasis do not count; every
+    word does, a last one-letter word ("Variant A") and digits ("Q4 2026", "Sev 1") included."""
+    t = re.sub(r"[*_`]", "", label).replace("\u2019", "'")
+    return re.sub(r"\s+", " ", t).strip().strip(":").strip().casefold()
+
+
+def _cells(line):
+    t = line.strip()
+    if t.startswith("|"):
+        t = t[1:]
+    if t.endswith("|"):
+        t = t[:-1]
+    return [c.strip() for c in t.split("|")]
+
+
+def labelled_rows(text):
+    """{label key: (label as written, [(column key, cell)], start)} for every table row and every
+    "- Item: value" line of text. A label written twice on one side is dropped: it names no one
+    row. The column key is the header, folded, or "#n" for a table with no header text."""
+    rows, seen_twice, pos = {}, set(), 0
+    lines = text.split("\n")
+    starts = []
+    for ln in lines:
+        starts.append(pos)
+        pos += len(ln) + 1
+
+    def add(label, cols, at, heads=None):
+        k = _row_key(label)
+        if not k or not cols:
+            return
+        if k in rows:
+            seen_twice.add(k)
+        rows[k] = (label.strip(), cols, at, heads or {})
+
+    i = 0
+    while i < len(lines):
+        if "|" in lines[i] and i + 1 < len(lines) and _TABLE_SEP.match(lines[i + 1]):
+            head = _cells(lines[i])
+            j = i + 2
+            while j < len(lines) and "|" in lines[j] and lines[j].strip():
+                c = _cells(lines[j])
+                if len(c) > 1 and c[0]:
+                    cols = [(_row_key(head[n]) if n < len(head) and _row_key(head[n]) else f"#{n}", cell)
+                            for n, cell in enumerate(c[1:], 1) if cell]
+                    add(c[0], cols, starts[j], {_row_key(h): h for h in head if _row_key(h)})
+                j += 1
+            i = j
+            continue
+        m = _LIST_ROW.match(lines[i])
+        if m:
+            add(m.group("label"), [("", m.group("val"))], starts[i])
+        i += 1
+    for k in seen_twice:
+        rows.pop(k, None)
+    return rows
+
+
+def _cell_facts(cell):
+    """[(kind, key)] of the values one cell holds: numbers by value, currency, percent and unit;
+    quarters, halves and years; dates; ids; codes ("P0", "Sev3"); names."""
+    out = []
+    spans = []
+    for m in QUARTER.finditer(cell):
+        out.append(("time", "q:" + re.sub(r"[\s']", "", m.group(0)).upper()))
+        spans.append((m.start(), m.end()))
+    for a, b, _raw, cands in date_hits(cell):
+        out.append(("time", "d:" + repr(sorted(cands))))
+        spans.append((a, b))
+    for m in TICKET.finditer(cell):
+        out.append(("id", m.group(0)))
+        spans.append((m.start(), m.end()))
+    work = _blank_spans(cell, spans)
+    spans = []
+    for m in _CODE_TOK.finditer(work):
+        out.append(("code", m.group(0).lower()))
+        spans.append((m.start(), m.end()))
+    work = _blank_spans(work, spans)
+    for n in number_occurrences(work):
+        # A minus is part of the value ("-0.4 points" is not "+0.4 points"); a plus is not.
+        out.append(("num", (n.val, n.cur, n.pct, n.unit, "-" if _effective_dir(n) == "down" else "")))
+    for nm in name_set(work):
+        if " " not in nm or all(w[:1].isupper() for w in nm.split()):
+            out.append(("name", nm.lower()))
+    return out
+
+
+
+def _facts_differ(bf, af):
+    """The values of bf that af does not keep, when af holds another value of that kind in their
+    place: [(kind, key)]. A value dropped with nothing in its place is left to the other checks,
+    and a number with no unit matches one with a unit ("30" in a column headed "minutes")."""
+    left = list(af)
+    gone = []
+    for f in bf:
+        if f in left:
+            left.remove(f)
+            continue
+        if f[0] == "num":
+            v = next((g for g in left if g[0] == "num" and g[1][:3] == f[1][:3] and g[1][4] == f[1][4]
+                      and not (g[1][3] and f[1][3])), None)
+            if v is not None:
+                left.remove(v)
+                continue
+        gone.append(f)
+    kinds = {g[0] for g in left}
+    return [f for f in gone if f[0] in kinds]
+
+
+def row_changes(before, after):
+    """[(label, before cell, after cell, start in after)] for each row whose label stands on both
+    sides with another value in it (see the section note)."""
+    if "|" not in before and ":" not in before:
+        return []
+    br = labelled_rows(before)
+    if not br:
+        return []
+    ar = labelled_rows(after)
+    out = []
+    # Each column's values as the before rows hold them: a cell that now holds another row's
+    # value took that value from it.
+    held = {}
+    for k, (_n, bcols, _bs, _h) in br.items():
+        for c, v in bcols:
+            held.setdefault(c, {}).setdefault(_row_key(v), set()).add(k)
+    for k, (name, bcols, _bs, heads) in br.items():
+        if k not in ar:
+            continue
+        _al, acols, astart, _ah = ar[k]
+        akeys = {c for c, _v in acols}
+        pairs = []
+        shared = [c for c, _v in bcols if c in akeys and not c.startswith("#") and c]
+        if shared or all(c.startswith("#") for c, _v in bcols + acols):
+            adict = dict(acols)
+            pairs = [(c, bv, adict[c]) for c, bv in bcols if c in adict]
+        else:
+            pairs = [("", " ; ".join(v for _c, v in bcols), " ; ".join(v for _c, v in acols))]
+        for col, bv, av in pairs:
+            if _row_key(bv) == _row_key(av):
+                continue
+            # With more than one value column, the column names the value: "Engineers, Q1".
+            label = name if not (len(bcols) > 1 and col in heads) else f"{name}, {heads[col]}"
+            # Another value of a kind the cell held, or the very value another row held in this
+            # column ("| Free | $0 |" now "| Free | Custom |", Enterprise's): a changed fact. A
+            # cell reworded in place, its values kept, is not.
+            if held.get(col, {}).get(_row_key(av), set()) - {k} or _facts_differ(_cell_facts(bv), _cell_facts(av)):
+                out.append((label, bv, av, astart))
+    return out
+
+
+def lost_rows(before, after):
+    """[(shown, raw)] for verify: "Audit Logs: Q3 2027 (now Q4 2027)", with the before value as
+    the raw token --allow-drop also takes."""
+    return [(f"{label}: {bv} (now {av})", bv) for label, bv, av, _at in row_changes(before, after)]
 
 
 # --------------------------------------------------------------------------- added: no fact may arrive
@@ -2568,6 +2876,12 @@ class Sources:
             if u:
                 self.units.setdefault(v, set()).add(u)
                 self.unit_values.setdefault(u, set()).add(v)
+        for m in FREQ_WORD.finditer(raw):
+            v = _freq_value(m)
+            self.numbers.add(v)
+            self.parts.setdefault(v, []).append(Parts(*_num_parts(raw, m.start(), m.end())))
+            self.units.setdefault(v, set()).add("x")
+            self.unit_values.setdefault("x", set()).add(v)
         for m in _V_GLUED.finditer(raw):
             v = num_value(m.group(1)) if re.fullmatch(NUM_CORE, m.group(1)) else m.group(1)
             self.parts.setdefault(v, []).append(Parts(*_num_parts(raw, m.start(1), m.end())))
@@ -2819,6 +3133,7 @@ def _extract_line(items, no, line, names, lowers, header=False):
     take(URL, "url", lambda m: m.group(0).rstrip(".,;:"))
     take(QUOTE, "quote", lambda m: m.group(1) or m.group(2))
     take(TICKET, "id")
+    take(PERCENTILE, "percentile", lambda m: m.group(0).lower())
     take(QUARTER, "date")
     take(VERSION, "version", lambda m: m.group(0).lower())
     hits = date_hits(work)
@@ -2855,6 +3170,10 @@ def _extract_line(items, no, line, names, lowers, header=False):
         items.append((no, "number", m.group(0), key, orig,
                       _word_unit(work, m.end())))
         spans.append((m.start(), m.end()))
+    for m in FREQ_WORD.finditer(work):
+        key = ({_freq_value(m)}, "", _num_parts(work, m.start(), m.end()), ())
+        items.append((no, "number", m.group(0), key, orig, "x"))
+        spans.append((m.start(), m.end()))
     work = _blank_spans(work, spans)
     spans = []
     for m in MULTI.finditer(work):
@@ -2877,7 +3196,7 @@ def _extract_line(items, no, line, names, lowers, header=False):
             # name stays in it, so the name is the one the source writes.
             whole = orig[m.start():m.end()].split()
             dropped = len(m.group(0).split()) - len(parts)
-            if len(whole) > len(parts) and all(re.fullmatch(r"[A-Za-z][A-Za-z0-9'\u2019]*|\d+(?:\.\d+)*", w)
+            if len(whole) > len(parts) and all(re.fullmatch(r"[A-Za-z][A-Za-z0-9'\u2019]*|\d+(?:[.-]\d+)*", w)
                                                for w in whole):
                 nm = strip_poss(" ".join(whole[dropped:]))
             if not header or nm.lower() in names or any(_strong_name(p) for p in parts):
@@ -2931,9 +3250,11 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             # "v2.1" is backed by a source's "Version 2.1".
             ok = srcs.has_text(key) or srcs.has_text("version " + key[1:])
         elif kind == "name" and " " not in key:
-            # "Ad spend: $40k" from "We spent $40k on ads": one word, singular or plural.
+            # "Ad spend: $40k" from "We spent $40k on ads": one word, singular or plural; "Thu"
+            # from "Thursday", as "Mar" from "March".
             forms = (key, key + "s", key + "es", key[:-1] if key.endswith("s") else key)
-            ok = any(srcs.has_text(k) for k in forms)
+            ok = any(srcs.has_text(k) for k in forms) or (
+                _weekday(key) is not None and any(srcs.has_text(w) for w in WEEKDAYS[_weekday(key)]))
         else:
             ok = srcs.has_text(key)
         if not ok and kind in ("number", "percent") and _number_waived(item, allow):
@@ -2973,6 +3294,10 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
         new.append((no, kind, f'{a.shown} (swapped with {q.shown}: a source says it with '
                               f'"{_subject_word(own, srcs.raw, b.pos)}")',
                     lines[no - 1] if no <= len(lines) else ""))
+    # A row whose label a source gives with another value in it.
+    for label, bv, av, at in row_changes(srcs.raw, rewrite):
+        no = rewrite.count("\n", 0, at) + 1
+        new.append((no, "row", f"{label}: {av} (a source says {bv})", lines[no - 1] if no <= len(lines) else ""))
     seen = set()
     scanned, subjs = _scan(rewrite)
     counts = _polarity_counts(rewrite, None, scanned)
@@ -3008,7 +3333,8 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             seen.add(stem)
     if allow:
         # Every report has a way out: the token as printed, passed to --allow-drop, clears it.
-        new = [x for x in new if _allowed(x[2], allow) is None and not _number_waived(x[2], allow)]
+        new = [x for x in new if _allowed(x[2], allow) is None and not _number_waived(x[2], allow)
+               and not (x[1] == "row" and any(_norm(t).strip() and _norm(t).strip() in _norm(x[2]) for t in allow))]
     return new
 
 
