@@ -217,7 +217,6 @@
     "tapestry": "mix, range",
     "seamless": "smooth, or say what works",
     "seamlessly": "cut it, or say what works",
-    "robust": "strong, or the measured property",
     "cutting-edge": "new, or name the thing",
     "game-changer": "say what changed",
     "game-changing": "say what changed",
@@ -400,7 +399,20 @@
     "unleash the": "say what it lets you do",
     "unleash your": "say what it lets you do",
     "unleashes the": "say what it lets you do",
-    "unleashing the": "say what it lets you do"
+    "unleashing the": "say what it lets you do",
+    "robust suite": "strong, or the measured property",
+    "robust solution": "strong, or the measured property",
+    "robust platform": "strong, or the measured property",
+    "robust set of": "strong, or the measured property",
+    "robust framework": "strong, or the measured property",
+    "robust ecosystem": "strong, or the measured property",
+    "robust and scalable": "strong, or the measured property",
+    "robust and seamless": "strong, or the measured property",
+    "at its core": "cut it, or name the one thing",
+    "meets you where you are": "say who it serves and how",
+    "meet you where you are": "say who it serves and how",
+    "speak for themselves": "give the results",
+    "speaks for itself": "give the result"
    },
    "why": "Words that are far more common in model output than in human writing (Wikipedia, Signs of AI writing).",
    "examples": {
@@ -727,7 +739,7 @@
    "category": "structure",
    "level": "warning",
    "message": "'not X, it's Y' frame: state the Y plainly, without the X it is set against",
-   "pattern": "\\b(?:not (?:just|only|merely) [^.;:\\n\\x00]{1,60}?,? but\\b|(?:it'?s|this is|that'?s|it is|this isn'?t|it isn'?t) not (?:just |only |merely )?(?:about )?[^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|this is|it is)\\b|(?:isn'?t|aren'?t|is not|are not) (?:just|only|merely) [^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|they'?re|it is|they are)\\b|(?:(?:it'?s|this is|it is) not|(?:this|it) isn'?t) about [^.;:\\n\\x00]{1,50}?[.;] +(?:it'?s|this is|it is) about\\b|\\bmore than just\\b|\\b(?:it|this|that|they|these|those)(?:'s not|'re not| isn'?t| aren'?t| wasn'?t| weren'?t| is not| are not| was not| were not) (?:just |only |merely |simply )?(?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:it|this|that|they|these|those)(?:'s|'re| is| are| was| were) (?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\bthe (?-i:[a-z]+) (?:isn'?t|aren'?t|wasn'?t|weren'?t|is not|are not|was not|were not) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.;,] +the (?-i:[a-z]+) (?:is|are|was|were) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\b(?:we|they|you|i|he|she) (?:don'?t|doesn'?t|didn'?t|do not|does not|did not) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:we|they|you|i|he|she) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|(?:^|\\n|[.!?]\\s+)not (?:just )?(?:a|an|the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.,!] +(?:just )?(?:a|an|the|it's a|it's an|it's the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.!]|(?:^|\\n|[.!?]\\s+)less (?-i:[a-z]+(?: [a-z]+)?)[,;.] +more (?-i:[a-z]+(?: [a-z]+)?)[.!]|(?:^|\\n|[.!?]\\s+)(?-i:[A-Z][a-z]+), not (?-i:[a-z]+)[.!])",
+   "pattern": "\\b(?:not (?:just|only|merely) [^.;:\\n\\x00]{1,60}?,? but\\b|(?:it'?s|this is|that'?s|it is|this isn'?t|it isn'?t) not (?:just |only |merely )?(?:about )?[^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|this is|it is)\\b|(?:isn'?t|aren'?t|is not|are not) (?:just|only|merely) [^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|they'?re|it is|they are)\\b|(?:(?:it'?s|this is|it is) not|(?:this|it) isn'?t) about [^.;:\\n\\x00]{1,50}?[.;] +(?:it'?s|this is|it is) about\\b|\\bmore than just\\b|\\bmore than (?:a|an) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)[;,] (?:it'?s|it is) (?:a|an)\\b|\\b(?:it|this|that|they|these|those)(?:'s not|'re not| isn'?t| aren'?t| wasn'?t| weren'?t| is not| are not| was not| were not) (?:just |only |merely |simply )?(?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:it|this|that|they|these|those)(?:'s|'re| is| are| was| were) (?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\bthe (?-i:[a-z]+) (?:isn'?t|aren'?t|wasn'?t|weren'?t|is not|are not|was not|were not) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.;,] +the (?-i:[a-z]+) (?:is|are|was|were) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\b(?:we|they|you|i|he|she) (?:don'?t|doesn'?t|didn'?t|do not|does not|did not) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:we|they|you|i|he|she) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|(?:^|\\n|[.!?]\\s+)not (?:just )?(?:a|an|the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.,!] +(?:just )?(?:a|an|the|it's a|it's an|it's the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.!]|(?:^|\\n|[.!?]\\s+)less (?-i:[a-z]+(?: [a-z]+)?)[,;.] +more (?-i:[a-z]+(?: [a-z]+)?)[.!]|(?:^|\\n|[.!?]\\s+)(?-i:[A-Z][a-z]+), not (?-i:[a-z]+)[.!])",
    "flags": "i",
    "suggest": "say the Y as a plain claim",
    "why": "Negative parallelism is a listed model construction (Wikipedia, Signs of AI writing).",
@@ -1193,7 +1205,8 @@
     "here's a summary": "cut it and give the summary",
     "here is an overview": "cut it and give the overview",
     "quietly": "cut it",
-    "unleash": "say what it lets you do"
+    "unleash": "say what it lets you do",
+    "robust": "strong, or the measured property"
    },
    "why": "Words that models overuse but people also write, so they run only in the strict preset (Wikipedia, Signs of AI writing; Kobak et al.; GPTZero; PlusAI).",
    "examples": {
@@ -1212,7 +1225,7 @@
    "level": "warning",
    "enabled": false,
    "message": "stock transition or cliche",
-   "pattern": "(?:^|(?<=[.!?] ))(?:firstly|secondly|thirdly|lastly|as mentioned (?:above|earlier|before|previously)|at its core|the real question is|the heart of the matter|you (?:might|may) be wondering|what's more|to be clear|don't get me wrong|make no mistake|then everything changed|something shifted|overall|remember that)\\b|\\b(?:moreover|elephant in the room|(?:nobody|no one) talks about)\\b",
+   "pattern": "(?:^|(?<=[.!?] ))(?:firstly|secondly|thirdly|lastly|as mentioned (?:above|earlier|before|previously)|the real question is|the heart of the matter|you (?:might|may) be wondering|what's more|to be clear|don't get me wrong|make no mistake|then everything changed|something shifted|overall|remember that)\\b|\\b(?:moreover|elephant in the room|(?:nobody|no one) talks about)\\b",
    "flags": "im",
    "suggest": "cut it and say the thing",
    "why": "Stock links and cliches that people also use, so they run only in the strict preset (candidate list, AI tells research 2026-12-04).",

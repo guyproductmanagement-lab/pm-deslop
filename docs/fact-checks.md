@@ -9,7 +9,7 @@ The fact checks compare tokens, not meaning. They see:
 - Ids with their end of a span (`from ENG-2041 to ENG-2056`)
 - Versions, read as numbers labelled "version" with every part a number has (`version 6.4 or later` is not `version 6.4`, `at least v3.2` is not `v3.2`, `from version 6.3 to 6.4` is not `from 6.4 to 6.3`; `v3` is `Version 3`, `Release 7.2.0` is `7.2.0`, and a release number of three parts or more is a version without the word: `version 4.8.1` is `4.8.1`)
 - Links, paths, quotes and names
-- Negation ("not", "never", "no", "lacks", "without", "fails to", "unsupported"; "No EU launch" negates "launch", as "will not launch" does, and "No SAML login this quarter" keeps "We will not ship SAML login this quarter": a word the other side holds under a negation of the same claim is no flip)
+- Negation ("not", "never", "no", "lacks", "without", "fails to", "has yet to", "unsupported"; "No EU launch" negates "launch", as "will not launch" does, and "No SAML login this quarter" keeps "We will not ship SAML login this quarter": a word the other side holds under a negation of the same claim is no flip)
 
 "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO".
 
@@ -31,7 +31,7 @@ A number also holds the words that change its meaning while its digits stay:
 - A direction when both sides state one ("down 2%" is not "up 2%"; up: "up", "rose", "grew", "gained", "increased", "climbed", "jumped", "raised", "boosted", "doubled", "tripled", "expanded"; down: "down", "fell", "dropped", "decreased", "declined", "shrank", "slid", "dipped", "reduced", "cut", "lowered", "halved", "slashed", "trimmed"; and "improved" is not "worsened", "regressed" or "degraded", though either may be said as up or down)
 - A bound ("at least 5", "up to 5", "more than 40", "no more than 4", "a minimum of 3", "roughly 40", "4.2 or later", "iOS 17 and later", "prior to 2.0", "10+", "6.x or earlier", "start at $49" and a lone "from $49" (the lowest price); "about", "around", "over", "under", "above" and "below" count only against another bound, since they are often other words, as in "talked about 3 bugs", except before a percent, an amount or a version: "under 2%" is not "2%", "below version 4.1" is not "on version 4.1")
 - A rate ("per seat per month"; "a month", "/month" and "monthly" are "per month"; a billing term after a comma is part of the rate, so "$29 per seat per month, billed annually" is not "..., billed monthly" or "$29 per seat per month", and "$348 per seat, billed annually" is "$348 per seat per year"; "when billed annually" and "if billed annually" are billing terms too, "each calendar month" is "per month", and a label with a period word gives an amount or percent its rate, so "Monthly burn: $1.1M" is "$1.1M per month")
-- A comparison word ("lower", "less", "cheaper", "fewer", "smaller" are down; "higher", "more", "greater", "larger", "bigger" are up; "$5 lower per seat" is not "$5 higher")
+- A comparison word ("lower", "less", "cheaper", "fewer", "smaller" are down; "higher", "more", "greater", "larger", "bigger" are up; "$5 lower per seat" is not "$5 higher"), after the unit too ("40 ms lower", "2 days less", "120 KB smaller")
 - A direction noun after a percent ("6% growth" is up, "a 2% drop" is down, so "a 2% drop" may stand for "-2%")
 
 That is all the receipt reads of a number.
@@ -92,10 +92,14 @@ Known false alarms (each fails safe; every refusal prints the `--allow-drop` fla
 - A label line for a number whose sentence holds more than three numbers in one clause
 - An abbreviation cut from a label ("Business plan uptime: 99.9%" for a table headed "Uptime SLA"), a lost name by its shape: `--allow-drop "SLA"`
 - A table cell "none" said as "none in Free tier" in a list, read by `check --source` as a negation no source holds: `--allow-drop none`
+- A numbered label shortened ("Key result 1:" to "KR1:"), read as a lost number: `--allow-drop "1 (Objective)"`, as printed
+- A negation said as its opposite word ("What did not go well" as "Went badly"), read as a dropped negation: `--allow-drop went`
+- Two warnings on honest rewrites, never blocking: "3% compared to 5% in Q2" said as "3%, down from 5% in Q2", and a name and a date read as swapped when a sentence is reordered ("HubSpot (swapped with November)")
 
 Known gaps:
 
 - Ordinal words on the cut side ("we finished third") are not read, since "first" and "second" are mostly plain words (`3rd` is read, and "3rd" may become "third")
+- Speed and length words ("faster", "slower", "longer", "shorter") are not read as a direction, since "12% longer" and "12% slower" often say the same thing: "3 minutes faster" turned into "3 minutes slower" is not refused
 - Two values swapped with no words of their own next to them are not flagged ("Onboarding and review take 14 days and 3 days" turned into "... 3 days and 14 days")
 - A direction is read only from one of the words listed above, right before the number or before "to" ("fell to 2.1%" is not "rose to 2.1%"; "Revenue moved 5% higher" has none)
 - A plan or status that is an ordinary word ("Enterprise", "Done") is no name, so two of them traded in prose are not flagged unless you add them to `known_names` (reading every capitalised cell as a name would refuse an honest table turned into prose, "| Billing | Done |" as "billing is done"); in a table or list whose labels are on both sides, the row check flags the trade

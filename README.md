@@ -17,7 +17,7 @@ for it, highlighting the importance of speed. Additionally, the export utilizes 
 &mdash; see https://example.test/export-v2. I hope this helps!
 ```
 
-`deslop.py score before.md` finds 12 problems and scores it 45 out of 100. Seven of the 12 lines, with the `; try: ...` suggestion cut from each:
+`deslop.py score before.md` finds 13 problems and scores it 42 out of 100. Eight of the 13 lines, with the `; try: ...` suggestion cut from each:
 
 ```text
 before.md:1:1: error chatbot-opener: chatbot preamble: "Great question"
@@ -25,11 +25,12 @@ before.md:1:17: error scene-opener: opens on the state of the world; start with 
 before.md:1:125: warning negative-parallelism: 'not X, it's Y' frame: state the Y plainly, without the X it is set against: "is not just faster, it's"
 before.md:1:262: warning vague-subject: unnamed subject: "several customers"
 before.md:1:292: warning significance-tail: an -ing tail that claims significance without showing it: ", highlighting"
+before.md:1:294: warning puffery: significance or legacy puffery: "highlighting the importance"
 before.md:1:377: warning em-dash: em dash used as a break; use a comma, colon or full stop: "&mdash;" (fixable)
 before.md:1:421: error chatbot-closer: chatbot sign-off: "I hope this helps" (fixable)
 ...
-before.md: 12 finding(s): 3 error(s), 9 warning(s), 5 fixable with fix
-before.md: score 45/100, FAIL (3 error-level finding(s))
+before.md: 13 finding(s): 3 error(s), 10 warning(s), 5 fixable with fix
+before.md: score 42/100, FAIL (3 error-level finding(s))
 ```
 
 An em dash is a warning at any count, so it never blocks a send on its own. The strict preset makes two or more in one text an error.

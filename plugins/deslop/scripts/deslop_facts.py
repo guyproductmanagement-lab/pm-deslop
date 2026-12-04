@@ -514,6 +514,8 @@ def name_set(text, known=frozenset(), cut=frozenset()):
     return out
 
 
+_MID_LABEL_END = re.compile(r"[ \t]*:[ \t]")
+_MID_LABEL_PRE = re.compile(r"[,;][ \t]+$")
 # "Don't", "Won't": the part before n't is a verb, not a name.
 _CONTRACTION = re.compile(r"['’]t\b")
 
@@ -550,6 +552,14 @@ def _name_set(text, known=frozenset(), cut=frozenset()):
         a = max(ls, m.start() - PREFIX_WINDOW)
         prefix = ("x" if a > ls else "") + text[a:m.start()]
         if after_number(prefix, w):
+            continue
+        # A label after a comma on a label line ("Owner: Priya Nair, Reviewer: Omar Haddad") is
+        # capitalised for its place, so, as in a title, it is a name only with evidence: a known
+        # name, a name's shape, or the word said again elsewhere in the text.
+        if _MID_LABEL_END.match(text, m.end()) and _MID_LABEL_PRE.search(prefix):
+            if strip_poss(w).lower() in known or _strong_name(w) or len(re.findall(
+                    r"(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])", text)) > 1:
+                out.add(strip_poss(w))
             continue
         if at_start(prefix):
             if strip_poss(w).lower() in known or not plain_word(w, lowers):
@@ -713,7 +723,9 @@ VERB_AFTER_VALUE = {"ship", "ships", "shipped", "run", "runs", "pay", "pays", "p
                     "sells", "sold", "cost", "costs", "count", "counts", "drop", "drops", "fall",
                     "falls", "rise", "rises", "grow", "grows", "move", "moves", "renew", "renews",
                     "expire", "expires", "need", "work", "works", "return", "returns", "change",
-                    "changes", "start", "starts", "end", "ends", "close", "closes", "open", "opens"}
+                    "changes", "start", "starts", "end", "ends", "close", "closes", "open", "opens",
+                    # "70% complete" is "70% done" is "70%": how far along, not a count.
+                    "complete", "completed", "done", "finished"}
 _MONEY_END = re.compile(r"(?:%|[$\u20ac\u00a3\u00a5][\d.,]+\s*(?:[kKmMbB]|bn|BN)?)$")
 
 
@@ -915,8 +927,9 @@ _DIR_NOUN = {"growth": "up", "increase": "up", "gain": "up", "rise": "up", "jump
              "lift": "up", "drop": "down", "decline": "down", "decrease": "down", "fall": "down",
              "dip": "down", "reduction": "down", "cut": "down", "loss": "down"}
 _DIR_NOUN_AFTER = re.compile(r"[ \t]+(" + "|".join(sorted(_DIR_NOUN)) + r")\b", re.I)
-_CMP_AFTER = re.compile(r"[ \t]+(" + "|".join(sorted(_CMP_DOWN | _CMP_UP)) + r")\b(?![ \t]+(?:than[ \t]+)?(?:\d|\$))",
-                        re.I)
+# The comparison word may follow the number's unit: "40 ms lower", "2 days less", "120 KB smaller".
+_CMP_AFTER = re.compile(r"[ \t]+(?:(?!(?:or|and|to|than|nor)\b)[A-Za-z]{1,12}[ \t]+)?("
+                        + "|".join(sorted(_CMP_DOWN | _CMP_UP)) + r")\b(?![ \t]+(?:than[ \t]+)?(?:\d|\$))", re.I)
 _WILD = re.compile(r"(?:\.[xX*])+(?![\w])")
 _PRICE_FLOOR = {("start", "at"), ("starts", "at"), ("starting", "at"), ("started", "at"), ("begin", "at"),
                 ("begins", "at"), ("beginning", "at"), ("starting", "from"), ("start", "from"),
@@ -2788,6 +2801,8 @@ def _claim_key(label):
 _KEEP_FROM = re.compile(r"(?i)(\b(?:stops?|stopped|stopping|prevents?|prevented|preventing|keeps?|kept|"
                         r"keeping|blocks?|blocked|blocking)\b(?:[ \t]+[\w'\u2019-]+){0,4}?[ \t]+from[ \t]+)"
                         r"([A-Za-z]+ing\b)")
+# "has yet to confirm" is "has not confirmed": the thing has not happened.
+_YET_TO = re.compile(r"(?i)\b(has|have|had|is|are|was|were|am)[ \t]+yet[ \t]+to[ \t]+")
 _NEED_NO = re.compile(r"(?i)\b(needs?|needed|requires?|required)[ \t]+no[ \t]+")
 # "exclude" is "not include": "Prices exclude VAT" turned into "Prices include VAT" is a flip.
 _EXCLUDE = re.compile(r"(?i)\bexclud(e|es|ed|ing)\b")
@@ -2802,8 +2817,10 @@ def _pol_read(text):
     traded between two list lines is read by its subject. Claims: [(line_no, need, neg, key,
     shown)], need the stems the claim's words must be found by in the other text. A verb that
     keeps a thing from happening says "not" of it ("stops this from recurring" is "this does
-    not recur"), and "need no change" is "do not need to change"."""
+    not recur"), "has yet to confirm" is "has not confirm", and "need no change" is "do not
+    need to change"."""
     text = _KEEP_FROM.sub(lambda m: m.group(1) + "not " + m.group(2), text)
+    text = _YET_TO.sub(lambda m: m.group(1) + " not ", text)
     text = _NEED_NO.sub(lambda m: "do not " + m.group(1) + " any ", text)
     text = _EXCLUDE.sub(lambda m: "not includ" + m.group(1), text)
     claims = []

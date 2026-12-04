@@ -236,8 +236,8 @@ class RuleFiles(T.TempDir, unittest.TestCase):
         self.assertEqual([f for f in L.lint("It is very fast.", rules=rules) if f["rule"] == "intensifier"], [])
 
     def test_allow_list_clears_one_match(self):
-        rules, _ = self.rules(cfg={"allow": {"ai-vocab": ["^robust$"]}})
-        hits = [f["match"] for f in L.lint("A robust and seamless build.", rules=rules) if f["rule"] == "ai-vocab"]
+        rules, _ = self.rules(cfg={"allow": {"ai-vocab": ["^holistic$"]}})
+        hits = [f["match"] for f in L.lint("A holistic and seamless build.", rules=rules) if f["rule"] == "ai-vocab"]
         self.assertEqual(hits, ["seamless"])
 
     def test_broken_entries_are_reported_not_fatal(self):
@@ -710,6 +710,12 @@ class AiTells(unittest.TestCase):
     DEFAULT = [
         # (rule, hit, near-miss control)
         ("ai-vocab", "We delved into the logs.", "We dug into the logs."),
+        ("ai-vocab", "At its core, the dashboard is about decisions.", "The core team owns the dashboard."),
+        ("ai-vocab", "Our platform meets you where you are.", "We meet you at the office."),
+        ("ai-vocab", "The results speak for themselves.", "The results are in the appendix."),
+        ("ai-vocab", "We shipped a robust suite of tools.", "We added robust retry logic to the sender."),
+        ("negative-parallelism", "The API is more than a tool; it is a bridge to your data.",
+         "The API costs more than a seat license, it is billed yearly."),
         ("ai-vocab", "The outage underscores its importance.", "Replace spaces with underscores in file names."),
         ("ai-vocab", "The audit underscored a gap in access.", "The audit showed a gap in access."),
         ("ai-vocab", "The demo will showcase the export.", "The customer showcase is on Friday."),
@@ -823,6 +829,7 @@ class AiTells(unittest.TestCase):
     ]
     STRICT = [
         ("ai-vocab-broad", "This step is crucial for the launch.", "This step blocks the launch."),
+        ("ai-vocab-broad", "We added robust retry logic to the sender.", "We added retry logic to the sender."),
         ("ai-vocab-broad", "Clean data is vital for the launch.", "Clean data is needed for the launch."),
         ("ai-vocab-broad", "The competitive landscape shifted this year.", "Two rivals cut prices this year."),
         ("ai-vocab-broad", "We help teams navigate the new rules.", "We help teams follow the new rules."),
@@ -849,7 +856,7 @@ class AiTells(unittest.TestCase):
         ("ai-vocab-broad", "Here is a summary of the export plan.", "The export plan has two steps."),
         ("stock-phrase", "Firstly, we read the logs.", "First we read the logs."),
         ("stock-phrase", "As mentioned above, the export is slow.", "The export is slow."),
-        ("stock-phrase", "At its core, the export is a copy job.", "The export is a copy job."),
+        ("stock-phrase", "Make no mistake, the export is a copy job.", "The export is a copy job."),
         ("stock-phrase", "The real question is who owns the data.", "Who owns the data?"),
         ("stock-phrase", "You might be wondering why the export is slow.", "The export is slow because of the lock."),
         ("stock-phrase", "Remember that the export runs nightly.", "I remember the export ran nightly."),

@@ -75,7 +75,7 @@ class Promote(Base):
             {"canonical": "Maren Holt", "aliases": ["Maren"]}]}), encoding="utf-8")
         self.assertIsNone(LL.already_caught("ping Maren Holt"))
         self.assertIsNone(LL.already_caught("robust Maren plan"))
-        self.assertEqual(LL.already_caught("robust"), "ai-vocab")
+        self.assertEqual(LL.already_caught("seamless"), "ai-vocab")
         r = self.learn("add", "--phrase", "ping Maren Holt", "--quote", "say ask Maren")
         self.assertNotIn("already caught", r.stdout)
         self.assertIn("ping Maren Holt", self.patterns())

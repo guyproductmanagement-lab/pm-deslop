@@ -16,7 +16,7 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
 
 - `test_lint.py`: every rule fires on its bad example and not on its near miss, every fix gives its exact text and keeps every fact, the score, user rule files, the strict preset, the AI tells, the CLI, ordinary human writing (`human-prose.txt`) raising no error, and 200 KB inputs linting fast
 - `test_facts.py`: verify and the added-fact check, each kind of fact and fact part lost, added or kept in other words, swaps, negation, names, `--allow-drop`, the floor, name sets, and 200 KB inputs checked fast
-- `test_regression.py`: all 1,839 rewrite cases, each with its expected result in `verify` and `check`, and no warning ever blocking a receipt
+- `test_regression.py`: all 1,900 rewrite cases, each with its expected result in `verify` and `check`, and no warning ever blocking a receipt
 - `test_invariants.py`: over every text the tests and docs hold, a text checked against itself passes, every refusal prints the flag that clears it, and values traded between or inside table rows are warned, never refused
 - `test_gate.py`: receipts, the send, clipboard and stop gates through `hooks/run.sh`, the ways around the gate, and `run.sh` giving the same answer as the Python hook
 - `test_learn.py`: the learn loop, from a correction to an error, expiry, retirement, major rules, `learn diff`, the SessionStart hook and the ledger files
