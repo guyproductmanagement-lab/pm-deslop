@@ -426,7 +426,7 @@ A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `
 | `accepted_paths` | `[]` | Files or folders of your own writing, for the learning loop |
 | `learn` | see below | `max_phrase_words` 4, `expire_days` 90, `retire_overrides` 3, `retire_rate` 0.5, `retire_min_hits` 10, `retire_min_days` 3, `window_days` 90, `major_levels` `["error"]` |
 | `require_facts` | `false` | `check` writes a receipt only when a fact check ran (`--before` or `--source`), and the gate accepts only such receipts |
-| `receipt_days` | `30` | Receipts older than this are removed when a new one is written |
+| `receipt_days` | `30` | Receipts older than this are removed when a new one is written, at most once a day |
 | `gate`, `lint_hook`, `send_tools`, `gate_paths`, `min_words`, `stop_blocks`, `extensions` | | Hook settings, below |
 
 In Claude Code, set the plugin options in `/config` or under `pluginConfigs["deslop@deslop"].options` in `settings.json`.

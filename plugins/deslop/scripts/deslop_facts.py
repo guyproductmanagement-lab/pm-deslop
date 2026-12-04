@@ -47,6 +47,7 @@ negation with it unchecked, as it takes any other claim with no hard fact in it.
 """
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 import sys
@@ -1381,6 +1382,7 @@ class _Clauses:
         return out
 
 
+@functools.lru_cache(maxsize=65536)
 def ctx_key(w):
     """The key a clause word counts under, or None for a word that says nothing of a subject: a
     stop word, a number word, a sign, bound or direction word. A token with a digit ("Q1",
@@ -1835,15 +1837,21 @@ def id_occurrences(text):
     return out
 
 
-def _mark_changes(bocc, aocc, same):
+def _mark_changes(bocc, aocc, same, keys=lambda o: (o.val,)):
     """[(shown, raw)] for each date or id of bocc whose value aocc keeps but none with its bound
     and span end: "on or before March 3" cut to "on March 3", "from March 3 to March 10" turned
-    into "from March 10 to March 3"."""
+    into "from March 10 to March 3". keys(o): values two occurrences that are the same must
+    share (a date's months), so each one is compared only with those, not with every other."""
     out, seen = [], set()
     # One of each value and parts: a long list of one date stays linear.
     aocc = list(_mark_uniq(aocc).values())
+    index = {}
+    for i, a in enumerate(aocc):
+        for k in keys(a):
+            index.setdefault(k, []).append(i)
     for b in _mark_uniq(bocc).values():
-        cands = [a for a in aocc if same(b, a)]
+        near = sorted({i for k in keys(b) for i in index.get(k, ())})
+        cands = [aocc[i] for i in near if same(b, aocc[i])]
         if not (b.cmp or b.role) and not any(a.cmp or a.role for a in cands):
             continue
         if cands and not any(_mark_ok(b, a) for a in cands) and b.shown not in seen:
@@ -2105,12 +2113,13 @@ def _off_rows(occ, spans):
     return [o for o in occ if not inside(o.pos)]
 
 
-def _swaps(bocc, cands, same, comparable):
+def _swaps(bocc, cands, same, comparable, kind=lambda b: None):
     """[(b, q)] for each before fact b swapped with another before fact q of the same kind: every
     after fact that keeps b sits with q's own words and none of b's, and every one that keeps q
     sits with b's and none of q's. "Onboarding takes 14 days and review takes 3 days" turned into
     "Onboarding takes 3 days and review takes 14 days". A fact whose clause holds no word of its
-    own (a table cell, a long list) is never called swapped."""
+    own (a table cell, a long list) is never called swapped. kind(b): facts comparable() can only
+    pair when they share it (a number's currency, percent and ordinal), so only those are tried."""
     uniq = {}
     for b in bocc:
         if b.ctx:
@@ -2119,11 +2128,15 @@ def _swaps(bocc, cands, same, comparable):
     if len(items) < 2 or len(items) > 400:
         return []
     keepers = [[a for a in cands(b) if same(b, a)] for b in items]
+    groups = {}
+    for j, q in enumerate(items):
+        groups.setdefault(kind(q), []).append(j)
     out = []
     for i, b in enumerate(items):
         if not keepers[i]:
             continue
-        for j, q in enumerate(items):
+        for j in groups[kind(b)]:
+            q = items[j]
             if i == j or not keepers[j] or not comparable(b, q):
                 continue
             dbq, dqb = b.ctx.keys() - q.ctx.keys(), q.ctx.keys() - b.ctx.keys()
@@ -2245,6 +2258,11 @@ def _time_unit(n):
     return None
 
 
+def _num_kind(n):
+    """What two numbers must share for _swap_pair to call them one kind."""
+    return n.cur, n.pct, n.ord
+
+
 def _swap_pair(b, q):
     """Two before numbers that may be traded: of one kind, with another value or direction
     ("up 9%" and "down 9%"). Of one kind means the same currency, percent and unit, and, when
@@ -2306,7 +2324,7 @@ def lost_numbers(before, after, swaps=True, solid=False):
     for a in anums:
         by_aval.setdefault(a.val, []).append(a)
     swapped = _swaps(_off_rows([b for b in bnums if b.key() not in lost], _shared_rows(before, after)),
-                     lambda b: by_aval.get(b.val, ()), _swap_keeps, _swap_pair) if swaps else []
+                     lambda b: by_aval.get(b.val, ()), _swap_keeps, _swap_pair, _num_kind) if swaps else []
     for b, q in swapped:
         out.append((f"{b.shown} (swapped with {q.shown})", b.bare))
     return out
@@ -2323,7 +2341,7 @@ def swap_keepers(before, after, names=frozenset()):
     by_val = {}
     for a in an:
         by_val.setdefault(a.val, []).append(a)
-    for b, q in _swaps(bn, lambda b: by_val.get(b.val, ()), _swap_keeps, _swap_pair):
+    for b, q in _swaps(bn, lambda b: by_val.get(b.val, ()), _swap_keeps, _swap_pair, _num_kind):
         out += [("number", a, b, q) for a in by_val.get(b.val, ()) if _swap_keeps(b, a)]
     if names:
         an = name_occurrences(after, names)
@@ -2346,7 +2364,7 @@ def lost_dates(before, after):
     swapped = _swaps(_off_rows(bd, _shared_rows(before, after)), lambda b: ad, lambda b, a: date_ok(b.val, a.val),
                      lambda b, q: not date_ok(b.val, q.val))
     return [(f"{b.bare} (swapped with {q.bare})", b.bare) for b, q in swapped] + \
-        _mark_changes(bd, ad, lambda b, a: date_ok(b.val, a.val)) + \
+        _mark_changes(bd, ad, lambda b, a: date_ok(b.val, a.val), lambda o: {m for _y, m, _d in o.val}) + \
         _mark_changes(period_occurrences(before), period_occurrences(after), lambda b, a: a.val == b.val)
 
 
@@ -2470,6 +2488,7 @@ _IRREGULAR = {
 _DOUBLED = re.compile(r"([bdgkmnprtvz])\1$")
 
 
+@functools.lru_cache(maxsize=65536)
 def _stem(w):
     """One key for a word's inflections: "apply", "applies", "applied" and "applying" are one;
     "ship", "ships", "shipped" and "shipping"; "include", "includes", "included"; "send" and
@@ -2519,6 +2538,7 @@ def _prefix_negated(lw):
 SUBJECT_NEG = {"nothing", "nobody", "none", "noone"}
 
 
+@functools.lru_cache(maxsize=65536)
 def _is_negator(w):
     w = w.lower().replace("’", "'")
     return w in NEGATORS or w.endswith("n't")
@@ -3020,23 +3040,32 @@ def _neg_claims(text):
 
 
 def _claim_flips(before, after, need=None):
+    """See _claim_flips_read; read once per pair, as verify and added both ask for it."""
+    flips, needs = _claim_flips_once(before, after)
+    if need is not None:
+        for k, v in needs.items():
+            need.setdefault(k, set()).update(v)
+    return list(flips)
+
+
+def _claim_flips_read(before, after):
     """[(key, line_no in after, message, kind)] for each yes/no answer one text gives that the
     other says the other way: every clause of the other text that holds the claim's words (one
     of them its own) says it turned, and none says it as the claim does. need, a dict, gets the
     words of each negated claim of the two texts by its key: the claims negation_waived and
-    _neg_token read, from this pair alone."""
+    _neg_token read, from this pair alone. Returns (flips, needs)."""
+    needs = {}
     if before == after:
-        return []
+        return (), needs
     cb, ca = _pol_claims(before), _pol_claims(after)
     nb, na = _neg_claims(before), _neg_claims(after)
     subjects = {}
     for no, full, neg, key, seg, own in nb + na:
-        if need is not None:
-            need.setdefault(key, set()).update(full)
+        needs.setdefault(key, set()).update(full)
         subjects[(key, seg)] = own
     nb, na = [c[:5] for c in nb], [c[:5] for c in na]
     if not (cb or ca or nb or na):
-        return []
+        return (), needs
     out, seen = [], set()
     for claims, other, side in ((cb, after, "before"), (ca, before, "after"), (nb, after, "before"),
                                 (na, before, "after")):
@@ -3070,7 +3099,10 @@ def _claim_flips(before, after, need=None):
                 continue
             seen.add((key, kind))
             out.append((key, no, msg, kind))
-    return out
+    return tuple(out), needs
+
+
+_claim_flips_once = _once(_claim_flips_read)
 
 
 def _negated_cell(cell, other):
@@ -3688,9 +3720,11 @@ def labelled_rows(text):
     return rows
 
 
+@functools.lru_cache(maxsize=8192)
 def _cell_facts(cell):
-    """[(kind, key)] of the values one cell holds: numbers by value, currency, percent and unit;
-    quarters, halves and years; dates; ids; codes ("P0", "Sev3"); names."""
+    """((kind, key), ...) of the values one cell holds: numbers by value, currency, percent and
+    unit; quarters, halves and years; dates; ids; codes ("P0", "Sev3"); names. Read once per
+    cell for the whole check: both sides of a table hold the same cells."""
     out = []
     spans = []
     for m in QUARTER.finditer(cell):
@@ -3714,7 +3748,7 @@ def _cell_facts(cell):
     for nm in name_set(work):
         if " " not in nm or all(w[:1].isupper() for w in nm.split()):
             out.append(("name", nm.lower()))
-    return out
+    return tuple(out)
 
 
 
@@ -3744,6 +3778,13 @@ _PIECE_STOP = {"in", "at", "on", "of", "the", "for", "by", "a", "an", "to", "fro
                "are", "during", "per", "as", "and", "with"}
 
 
+@functools.lru_cache(maxsize=8192)
+def _piece_numbers(piece):
+    """The numbers of one piece of a cell, read once for the whole check: a table holds the
+    same pieces on both sides. Callers only read them."""
+    return tuple(_number_occurrences(piece, False))
+
+
 def _value_pieces(cols, heads):
     """[(value key, subject words)] of a row: each value with the words of its own piece of the
     cell ("2.1% in Q1" is 2.1% with "q1") and its column header ("| Q1 |" over "| 3 |"). A piece
@@ -3752,7 +3793,7 @@ def _value_pieces(cols, heads):
     for c, cell in cols:
         hw = set(_row_key(heads.get(c, "")).split()) if c and not c.startswith("#") else set()
         for piece in _PIECE_SPLIT.split(cell):
-            nums = number_occurrences(piece)
+            nums = _piece_numbers(piece)
             # A bare year next to a value is its subject: "14 in 2025".
             vals = [n for n in nums if not (len(nums) > 1 and not n.cur and not n.pct
                                             and re.fullmatch(r"(?:19|20)\d\d", n.val))]
@@ -3811,6 +3852,7 @@ def _same_cell(bv, av):
     return fb in _CELL_ANY and fa in _CELL_ANY
 
 
+@_once
 def row_changes(before, after):
     """[(label, before cell, after cell, start in after)] for each row whose label stands on both
     sides with another value in it (see the section note)."""
@@ -3904,6 +3946,7 @@ def _year(y):
     return y + 2000 if y < 100 else y
 
 
+@functools.lru_cache(maxsize=65536)
 def date_hits(line):
     """(start, end, raw, [candidate (y, m, d)]). Slash dates are ambiguous, so they carry both
     orders; any candidate matching a source date counts."""

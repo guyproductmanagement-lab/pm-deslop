@@ -160,9 +160,28 @@ def write_receipt(text, store=None, keep_days=None, **fields):
     p = d / f"{k}.json"
     p.write_text(json.dumps(row, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     _index_put(store, k, row, p)
-    if keep_days:
+    if keep_days and _prune_due(store):
         prune_receipts(store, keep_days)
     return p
+
+
+PRUNE_STAMP = ".pruned"
+
+
+def _prune_due(store=None):
+    """True at most once a day: a write prunes old receipts then, not on every write, which
+    globbed the whole folder each time. The stamp file holds no data, only its time."""
+    stamp = receipt_dir(store) / PRUNE_STAMP
+    try:
+        if dt.datetime.now().timestamp() - stamp.stat().st_mtime < 86400:
+            return False
+    except OSError:
+        pass
+    try:
+        stamp.touch()
+    except OSError:
+        pass
+    return True
 
 
 def prune_receipts(store=None, keep_days=30):
@@ -261,8 +280,24 @@ def _index_build(store=None):
     return idx
 
 
+# The index this process last wrote, by path, with the file's size and time then: a run of writes
+# adds to it in memory instead of reading the whole index back each time. Any other change to the
+# file (another process) shows in its size or time, and it is read again.
+_INDEX_WRITTEN = {}
+
+
+def _index_stat(path):
+    try:
+        s = path.stat()
+        return s.st_mtime_ns, s.st_size
+    except OSError:
+        return None
+
+
 def _index_put(store, k, row, p):
-    idx = _index_load(store)
+    path = _index_path(store)
+    memo = _INDEX_WRITTEN.pop(str(path), None)
+    idx = memo[1] if memo and memo[0] == _index_stat(path) else _index_load(store)
     if idx is None:
         idx = _index_build(store)
         if idx is None:
@@ -273,6 +308,9 @@ def _index_put(store, k, row, p):
         mtime = 0.0
     _index_add(idx, k, row, mtime)
     _index_save(store, idx)
+    st = _index_stat(path)
+    if st is not None:
+        _INDEX_WRITTEN[str(path)] = (st, idx)
 
 
 def _listed(store=None):

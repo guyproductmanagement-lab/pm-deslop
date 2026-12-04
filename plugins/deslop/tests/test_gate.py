@@ -256,6 +256,8 @@ class GateHoles(T.TempDir, unittest.TestCase):
         old = 1_000_000_000
         _ok, _lines, rp = G.run_check(GOOD, self.cfg(), store=str(self.store))
         os.utime(rp, (old, old))
+        # Old receipts go at most once a day: age the stamp of the last prune too.
+        os.utime(G.receipt_dir(str(self.store)) / G.PRUNE_STAMP, (old, old))
         G.run_check(TWO, self.cfg(receipt_days=30), store=str(self.store))
         self.assertFalse(rp.exists())
 
