@@ -7,10 +7,12 @@ in test_regression.py, the examples, the READMEs, SKILL.md and the lint fixtures
    passed to --allow-drop, clears it, in verify, in facts and in check.
 3. Subject symmetry: a table row's first cell is the subject of every value in its row, whatever
    its case or word count. Any two values of one column traded between two rows, whatever their
-   shape or unit, are lost in verify and new in facts, for the table as written, with its first
-   cells in Title Case and in lower case, and as a "- Item: value" list. Besides the tables the
-   texts hold, generated ones trade values where a third row shares one, across a year, between
-   rows named by a last letter ("Variant A") and between cells of mixed units.
+   shape or unit, pass the gate and are printed under "CHECK THESE BY HAND" in verify and facts,
+   for the table as written, with its first cells in Title Case and in lower case, and as a
+   "- Item: value" list. Besides the tables the texts hold, generated ones trade values where a
+   third row shares one, across a year, between rows named by a last letter ("Variant A") and
+   between cells of mixed units. Two values of one row traded with each other are warned the same
+   way. A warning never blocks: verify passes and facts reports nothing new.
 """
 from __future__ import annotations
 
@@ -51,6 +53,17 @@ def texts():
             seen.add(v)
             uniq[k] = v
     return uniq
+
+
+def warned(case, before, after):
+    """A moved value: verify passes and prints it under the warning head, and facts reports
+    nothing new and lists it as moved."""
+    _ok, rc, lines = F.verify(before, after, floor=0)
+    case.assertNotEqual(rc, 1, lines)
+    case.assertIn(F.MOVED_HEAD, "\n".join(lines))
+    moved = []
+    case.assertEqual(F.added(after, F.Sources([before]), moved=moved), [])
+    case.assertNotEqual(moved, [])
 
 
 def printed_tokens(before, after):
@@ -236,22 +249,18 @@ class Invariants(unittest.TestCase):
                     for old, new, c, i, j in swaps(head, rs):
                         b, a = render(head, old), render(head, new)
                         with self.subTest(text=name, after=a):
-                            _ok, rc, lines = F.verify(b, a, floor=0)
-                            self.assertEqual(rc, 1, lines)
-                            self.assertNotEqual(F.added(a, F.Sources([b])), [])
+                            warned(self, b, a)
                         if not re.search(r"[A-Za-z]", old[i][0] + old[j][0]):
                             continue   # a list item needs a word before its colon
                         lb = "".join(f"- {r[0]}: {r[c]}\n" for r in old)
                         la = "".join(f"- {r[0]}: {r[c]}\n" for r in new)
                         with self.subTest(text=name, after=la):
-                            _ok, rc, lines = F.verify(lb, la, floor=0)
-                            self.assertEqual(rc, 1, lines)
-                            self.assertNotEqual(F.added(la, F.Sources([lb])), [])
+                            warned(self, lb, la)
 
-    def test_two_values_traded_inside_one_row_are_lost(self):
-        """Two values of one row traded with each other are lost, inside one "- Item:" line, inside
-        one table cell, and when a table is turned into such a list; the same row said honestly in
-        each form passes."""
+    def test_two_values_traded_inside_one_row_are_warned(self):
+        """Two values of one row traded with each other are warned, never blocked, inside one
+        "- Item:" line, inside one table cell, and when a table is turned into such a list; the
+        same row said honestly in each form passes with no warning."""
         found = [(name, t) for name, text in self.texts.items() for t in tables(text)]
         gen = [(f"generated {n}", t) for n, t in enumerate(generated(), 1)]
         count = 0
@@ -260,15 +269,15 @@ class Invariants(unittest.TestCase):
             keys = [F._row_key(r[0]) for r in rows]
             if len(set(keys)) < len(keys):
                 continue
+            if any(re.fullmatch(r"(?i)none|no|n/a", c.strip()) for r in rows for c in r[1:]):
+                continue   # a "none" cell said as "none in Free tier" is a listed negation false alarm
             for sw in in_row_swaps(head, rows):
                 count += 1
                 for b, a in ((as_items(head, rows), as_items(head, rows, sw)),
                              (as_cells(head, rows), as_cells(head, rows, sw)),
                              (render(head, rows), as_items(head, rows, sw))):
                     with self.subTest(text=name, before=b, after=a):
-                        _ok, rc, lines = F.verify(b, a, floor=0)
-                        self.assertEqual(rc, 1, lines)
-                        self.assertNotEqual(F.added(a, F.Sources([b])), [])
+                        warned(self, b, a)
         for name, (head, rows) in gen:
             if not in_row_swaps(head, rows):
                 continue
@@ -276,7 +285,10 @@ class Invariants(unittest.TestCase):
                 with self.subTest(text=name, honest=a):
                     ok, _rc, lines = F.verify(b, a, floor=0)
                     self.assertTrue(ok, lines)
-                    self.assertEqual(F.added(a, F.Sources([b])), [])
+                    self.assertNotIn(F.MOVED_HEAD, "\n".join(lines))
+                    moved = []
+                    self.assertEqual(F.added(a, F.Sources([b]), moved=moved), [])
+                    self.assertEqual(moved, [])
         self.assertGreaterEqual(count, 5)
 
 

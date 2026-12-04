@@ -134,8 +134,12 @@ class Swaps(unittest.TestCase):
     def test_swapped_numbers_and_changed_nouns(self):
         new = self.kinds("The export finishes in 19 minutes, down from 4, and writes 12,400 users per run. "
                          "It does not support SSO yet.")
-        # Both ends of the traded "4 minutes, down from 19" are new: each sits at the other's end.
-        self.assertEqual(new, [("number", "19 minutes"), ("number", "4"), ("number", "12,400 users")])
+        # The ends of "4 minutes, down from 19" turned are still the source's values: a warning,
+        # not a new fact. "12,400 users" for "12,400 rows" is new.
+        self.assertEqual(new, [("number", "12,400 users")])
+        self.assertEqual([i.split(" (")[0] for _k, i in moved_facts(
+            "The export finishes in 19 minutes, down from 4, and writes 12,400 users per run. "
+            "It does not support SSO yet.", self.SRC)], ["19 minutes", "4"])
         self.assertEqual(self.kinds("It finishes in 4 hours.", "It finishes in 4 minutes."),
                          [("number", "4 hours")])
         # A bare number in the source, a noun in the rewrite: no evidence either way.
@@ -193,6 +197,20 @@ def lost(before, after, **kw):
 
 def new_facts(rewrite, *sources, **kw):
     return [(k, i) for _n, k, i, _l in F.added(rewrite, F.Sources(list(sources)), **kw)]
+
+
+def moved_facts(rewrite, *sources):
+    """The values facts lists under "CHECK THESE BY HAND": a source's value that may stand with
+    another subject, row or place now. A warning, never a block."""
+    moved = []
+    F.added(rewrite, F.Sources(list(sources)), moved=moved)
+    return [(k, i) for _n, k, i, _l in moved]
+
+
+def warned(before, after):
+    """verify passes and prints a moved value for a human."""
+    _ok, rc, lines = F.verify(before, after, floor=0)
+    return rc != 1 and F.MOVED_HEAD in "\n".join(lines)
 
 
 class FactParity(unittest.TestCase):
@@ -447,6 +465,10 @@ class FactParity(unittest.TestCase):
         ]
         for name, before, after in cases:
             with self.subTest(case=name):
+                if name in ("table swap", "list swap"):
+                    # The 40 is still there under another label: a moved value, warned.
+                    self.assertTrue(warned(before, after))
+                    continue
                 ok, rc, lines = F.verify(before, after, floor=0)
                 self.assertEqual(rc, 1, lines)
                 self.assertTrue(any(x.startswith("LOST number") for x in lines), lines)
@@ -744,7 +766,7 @@ class NumberParts(unittest.TestCase):
                 self.assert_kept(before, after)
                 self.assertEqual(new_facts(after, before), [])
 
-    def test_two_values_swapped_between_two_subjects_are_lost(self):
+    def test_two_values_swapped_between_two_subjects_are_warned(self):
         for before, after in (
                 ("Onboarding takes 14 days and security review takes 3 days.",
                  "Onboarding takes 3 days and security review takes 14 days."),
@@ -757,19 +779,18 @@ class NumberParts(unittest.TestCase):
                 ("- API freeze: 2026-05-04\n- Code freeze: 2026-05-18", "- Code freeze: 2026-05-04\n- API freeze: 2026-05-18"),
                 ("Beta starts May 4, 2026 and GA starts May 18, 2026.", "Beta starts May 18, 2026 and GA starts May 4, 2026.")):
             with self.subTest(before=before[:40]):
-                self.assert_lost(before, after)
+                # Every fact is still there, so the gate passes; the trade is printed for a human.
+                self.assertTrue(warned(before, after))
+                self.assertEqual(new_facts(after, before), [])
                 if "Support tickets" not in before:
-                    self.assertNotEqual(new_facts(after, before), [])
+                    self.assertNotEqual(moved_facts(after, before), [])
         self.assertIn(("number", '14 days (swapped with 3 days: a source says it with "Onboarding")'),
-                      new_facts("Onboarding takes 3 days and security review takes 14 days.",
-                                "Onboarding takes 14 days and security review takes 3 days."))
+                      moved_facts("Onboarding takes 3 days and security review takes 14 days.",
+                                  "Onboarding takes 14 days and security review takes 3 days."))
         ok, rows = lost("Onboarding takes 14 days and security review takes 3 days.",
                         "Onboarding takes 3 days and security review takes 14 days.")
-        self.assertIn("    14 days (swapped with 3 days)", rows)
-        before = "- API freeze: May 4, 2026 (Dana)\n- Code freeze: May 18, 2026 (Raj)\n"
-        after = "- API freeze: May 18, 2026 (Dana)\n- Code freeze: May 4, 2026 (Raj)\n"
-        ok, rows = lost(before, after, allow_drop=("May 4, 2026", "May 18, 2026"))
         self.assertTrue(ok, rows)
+        self.assertIn("    line 1  number: 14 days (swapped with 3 days)", rows)
         # The same values said of the same subjects in other words are kept.
         for before, after in (
                 ("- Dana owns the API freeze on May 4, 2026.\n- Raj owns the code freeze on May 18, 2026.\n",
@@ -791,8 +812,9 @@ class NumberParts(unittest.TestCase):
             with self.subTest(before=before):
                 self.assert_kept(before, after)
                 self.assertEqual(new_facts(after, before), [])
-        # A label whose words are not in the sentence keeps nothing.
-        self.assert_lost("The budget is $120,000.", "Headcount: $120,000.")
+        # A label whose words are not in the sentence: the value still stands, under another
+        # label, so it is warned, not blocked.
+        self.assertTrue(warned("The budget is $120,000.", "Headcount: $120,000."))
 
     def test_a_spelled_percent_is_the_percent(self):
         for before, after in (("Revenue grew by twenty-five percent this year.", "Revenue grew 25% this year."),
@@ -822,11 +844,11 @@ class NumberParts(unittest.TestCase):
 
 class Rewrites2(unittest.TestCase):
     # The case tables live in test_regression.py.
-    def test_a_swap_with_no_words_of_its_own_is_caught_by_the_added_check_alone(self):
+    def test_a_swap_with_no_words_of_its_own_is_warned_by_the_added_check_alone(self):
         # "Release 4.2 fixed 17 bugs": the version is the subject, and check --source sees it.
-        self.assertNotEqual(new_facts("Release 4.2 fixed 9 bugs and release 4.3 fixed 17 bugs.",
+        self.assertNotEqual(moved_facts("Release 4.2 fixed 9 bugs and release 4.3 fixed 17 bugs.",
                                       "Release 4.2 fixed 17 bugs and release 4.3 fixed 9 bugs."), [])
-        self.assertNotEqual(new_facts("Marco owns the billing migration and Priya owns the search rewrite.",
+        self.assertNotEqual(moved_facts("Marco owns the billing migration and Priya owns the search rewrite.",
                                       "Priya owns the billing migration and Marco owns the search rewrite."), [])
 
     def test_a_count_kept_once_of_two_reports_one_gone(self):
@@ -874,13 +896,12 @@ class Rewrites3(unittest.TestCase):
                 ("Burn was $410k this month, down from $520k last month.",
                  "Burn was $520k this month, down from $410k last month.")):
             with self.subTest(before=before[:40]):
-                ok, rows = lost(before, after)
-                self.assertFalse(ok, rows)
-                self.assertNotEqual(new_facts(after, before), [])
+                self.assertTrue(warned(before, after))
+                self.assertNotEqual(moved_facts(after, before), [])
         ok, rows = lost("NPS rose to 48 last quarter.", "Last quarter, NPS rose to 48.")
         self.assertTrue(ok, rows)
 
-    def test_the_added_check_alone_catches_a_trade(self):
+    def test_the_added_check_alone_warns_of_a_trade(self):
         # check --source with no --before: values traded between labels, rows, dates and versions.
         for before, after in (
                 ("Support tickets: 340 in April, 410 in May.", "Support tickets: 410 in April, 340 in May."),
@@ -891,9 +912,10 @@ class Rewrites3(unittest.TestCase):
                 ("In 2025 Stripe processed our payments; in 2026 Adyen does.",
                  "In 2025 Adyen processed our payments; in 2026 Stripe does.")):
             with self.subTest(before=before[:40]):
-                self.assertNotEqual(new_facts(after, before), [])
+                self.assertEqual(new_facts(after, before), [])
+                self.assertNotEqual(moved_facts(after, before), [])
         # Names traded between years are reported as names, not as invented numbers.
-        got = new_facts("In 2025 Adyen processed our payments; in 2026 Stripe does.",
+        got = moved_facts("In 2025 Adyen processed our payments; in 2026 Stripe does.",
                         "In 2025 Stripe processed our payments; in 2026 Adyen does.")
         self.assertEqual({k for k, _i in got}, {"name"}, got)
 
