@@ -391,6 +391,9 @@ def cmd_rules(argv):
               "or all with \"presets\": [\"strict\"] in config.json):")
         for r in off:
             print(f"{r.name:24} {r.level:8} {r.category:12} {r.message}")
+    if "names" not in on:
+        print("\nOn once config.json has name sets (\"names\": [...], see Config in the README):")
+        print(f"{'names':24} {'warning':8} {'names':12} one thing, two names")
     return 0
 
 

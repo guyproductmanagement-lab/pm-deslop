@@ -641,6 +641,15 @@ class Names(T.TempDir, unittest.TestCase):
         r = T.run(["names", self.write("b.md", "Hello.\n")], store=self.store)
         self.assertEqual(r.returncode, 0)
         self.assertIn("no name sets", r.stderr)
+        # rules still lists it, under its own heading, so the README's rule table matches.
+        out = T.run(["rules"], store=self.store).stdout
+        self.assertIn("On once config.json has name sets", out)
+        self.assertRegex(out, r"(?m)^names +warning")
+        self.store.mkdir(parents=True, exist_ok=True)
+        (self.store / "config.json").write_text(json.dumps({"names": SETS}), encoding="utf-8")
+        out = T.run(["rules"], store=self.store).stdout
+        self.assertNotIn("On once config.json has name sets", out)
+        self.assertRegex(out, r"(?m)^names +warning")
 
 
 class Cli(T.TempDir, unittest.TestCase):

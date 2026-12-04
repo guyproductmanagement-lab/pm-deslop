@@ -227,7 +227,7 @@ The default rules are in [plugins/deslop/rules/default.json](plugins/deslop/rule
 | `spaced-hyphen` | warning | | " - " standing in for a dash |
 | `same-start` | warning | | three sentences in a row that open on one word |
 | `even-length` | warning | | five or more sentences of nearly one length |
-| `names` | warning | | one thing called by two names (your name sets) |
+| `names` | warning, once you add name sets | | one thing called by two names (your name sets); `rules` lists it under its own heading until then |
 | `learned:<phrase>` | either | | phrases you corrected |
 
 Errors cost 10 points and warnings cost three. Four light rules cost one point: `intensifier`, `vague-quantifier`, `vague-subject` and, when on, `compound-bullet`. The cost is spread over the text, with 100 words as the floor: one error in a 100-word note costs 10 points, and in 1,000 words it costs 1.
