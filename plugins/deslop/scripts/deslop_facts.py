@@ -16,11 +16,14 @@ markers aside), names (multi-word capitalised names, a capitalised word inside a
 acronym), double-quoted strings (somebody's own words never change), and negations: "does not
 support SSO" turned into "supports SSO" is a changed fact.
 
-The added-fact check also reads a number with the noun after it: "4 minutes" in a source and
-"4 hours" or "19 minutes" in the rewrite is a swap, not a match.
+Both checks read a number with the noun after it. On the cut side, "40 teams" is kept only by a
+40 that still counts teams: a "40 seats" or "$40" left elsewhere does not keep it. On the added
+side, "4 minutes" in a source and "4 hours" or "19 minutes" in the rewrite is a swap, not a match.
 
 What none of this catches: a fact restated in other words, a changed verb with no number or
-negation on it, and a claim that holds no number, name, date, id, link, path or quote.
+negation on it, and a claim that holds no number, name, date, id, link, path or quote. A negation
+is checked for a flip ("does not support" turned into "supports"); a sentence cut whole takes its
+negation with it unchecked, as it takes any other claim with no hard fact in it.
 """
 from __future__ import annotations
 
@@ -391,6 +394,10 @@ def name_set(text, known=frozenset(), cut=frozenset()):
     return out
 
 
+# "Don't", "Won't": the part before n't is a verb, not a name.
+_CONTRACTION = re.compile(r"['’]t\b")
+
+
 def _name_set(text, known=frozenset(), cut=frozenset()):
     out = set()
     lowers = lower_words(text)
@@ -417,7 +424,7 @@ def _name_set(text, known=frozenset(), cut=frozenset()):
     common = C.common_words()
     for m in CAPWORD.finditer(text):
         w = m.group(0)
-        if w in NOT_NAME or m.start() in cut:
+        if w in NOT_NAME or m.start() in cut or _CONTRACTION.match(text, m.end()):
             continue
         ls = text.rfind("\n", 0, m.start()) + 1
         a = max(ls, m.start() - PREFIX_WINDOW)
@@ -477,26 +484,131 @@ def _num_shown(m):
     return m.string[m.start():end].strip()
 
 
-def _num_fact(shown):
-    """(value, currency, unit) of a number fact as _num_shown or WORD_NUM wrote it."""
-    w = WORD_NUM.fullmatch(shown)
-    if w:
-        return str(WORD_NUMBERS[shown.lower()]), "", None
-    m = VNUMBER.match(shown)
-    return _vvalue(m), cur_of(m), strong_unit(m)
-
-
 _WORDS = re.compile(r"[A-Za-z]+")
 
 
 def _near_unit(text, start, words=4):
     """A unit word among the first few words after a number: "3 business days" still counts its
-    days, so dropping "2 weeks" is not hidden by a "2 engineers" left elsewhere."""
-    for w in _WORDS.findall(text, start, start + 60)[:words]:
+    days, so dropping "2 weeks" is not hidden by a "2 engineers" left elsewhere. Only words in
+    the number's own sentence count: "2 engineers. 3 weeks" gives the 2 no unit."""
+    window = text[start:start + 60]
+    stop = _SENT_END.search(window)
+    for w in _WORDS.findall(window[:stop.start()] if stop else window)[:words]:
         u = UNIT_CANON.get(w.lower())
         if u:
             return u
     return None
+
+
+# --------------------------------------------------------------------------- numbers with their nouns
+#
+# A count is a number and what it counts: "40 teams" is not kept by the "40" in "40 seats" or
+# "$40". Each number carries its head (the word right after it, when that word names something),
+# and the words around it in its sentence. Two numbers of one value are the same fact when the
+# head of either is among the words around the other: "40 teams" and "40 engineering teams",
+# "4,212 rows" and "rows moved: 4,212", "3 business days" and "3 days". A bare number ("costs
+# 40.") is kept only by a bare one or one whose head was around it.
+
+_SENT_END = re.compile(r"[.!?;|\n](?:\s|$)|\n")
+NEAR_BEFORE, NEAR_AFTER = 3, 4
+
+
+class Num:
+    """One number as the fact check reads it: value, currency, unit, percent sign, head (the stem
+    of what it counts, or None) and near (stems of the words around it in its sentence)."""
+    __slots__ = ("val", "cur", "unit", "pct", "head", "near")
+
+    def __init__(self, val, cur, unit, pct, head, near):
+        self.val, self.cur, self.unit, self.pct = val, cur, unit, pct
+        self.head, self.near = head, near
+
+
+def _context(text, start, end):
+    """Stems of the words around a number in its sentence: a few before it, a few after it."""
+    left = text[max(0, start - 60):start]
+    cut = None
+    for cut in _SENT_END.finditer(left):
+        pass
+    if cut:
+        left = left[cut.end():]
+    right = text[end:end + 80]
+    stop = _SENT_END.search(right)
+    if stop:
+        right = right[:stop.start()]
+    words_ = _WORDS.findall(left)[-NEAR_BEFORE:] + _WORDS.findall(right)[:NEAR_AFTER]
+    return frozenset(_stem(w) for w in words_ if len(w) > 1 or w.isupper())
+
+
+def _head(word):
+    """The stem of the word after a number when it may name what the number counts, else None."""
+    if not word or not word[:1].isalpha():
+        return None
+    lw = word.lower()
+    if lw in NOT_UNIT or lw in CUR_WORD or lw in NEG_SKIP or lw in NOT_COUNTED:
+        return None
+    return _stem(word)
+
+
+# Words after a number that say nothing about what it counts: "3 more", "40 or so", "2 ago".
+NOT_COUNTED = {"so", "too", "each", "apiece", "total", "later", "ago", "earlier", "now", "again",
+               "plus", "minus", "over", "under", "about", "only", "just"}
+
+
+def _num_end(m):
+    end = m.end("core")
+    for g in ("pct", "suf", "mag"):
+        if m.group(g):
+            end = m.end(g)
+    return end
+
+
+def number_occurrences(text, near_units=False):
+    """[(shown, bare_shown, Num)] for every number in text, digits and words alike. shown is the
+    number with its head ("40 teams", "Three customers"); bare_shown is the number alone ("40",
+    "Three"), so --allow-drop "40" still waives "40 teams". near_units: a unit word among the
+    next few words counts as the number's unit, as the after side reads it ("3 business days")."""
+    out = []
+    for m in VNUMBER.finditer(text):
+        bare = _num_shown(m)
+        unit = strong_unit(m)
+        suf = m.group("suf")
+        glued = suf and suf not in SCALE_SUF and suf.lower() not in ORDINAL
+        head = unit if glued else _head(m.group("noun"))
+        shown = m.string[m.start():m.end("noun")].strip() if head and not glued else bare
+        if near_units and not unit:
+            unit = _near_unit(text, m.start())
+        out.append((shown, bare, Num(_vvalue(m), cur_of(m), unit, bool(m.group("pct")), head,
+                                     _context(text, m.start(), _num_end(m)))))
+    for m in WORD_NUM.finditer(text):
+        nxt = re.match(r"[ \t]+([A-Za-z][\w-]*)", text[m.end():m.end() + 40])
+        word = nxt.group(1) if nxt else None
+        unit = UNIT_CANON.get(word.lower()) if word else None
+        if near_units and not unit:
+            unit = _near_unit(text, m.start())
+        head = _head(word)
+        cur = CUR_WORD.get(word.lower(), "") if word else ""
+        bare = m.group(0)
+        shown = f"{bare} {word}" if head else bare
+        out.append((shown, bare, Num(str(WORD_NUMBERS[m.group(1).lower()]), cur, unit, False, head,
+                                     _context(text, m.start(), m.end()))))
+    return out
+
+
+def _in(stem, near):
+    return stem is not None and any(_same_unit(stem, n) for n in near)
+
+
+def _num_match(b, a):
+    """Is the after number a the same fact as the before number b? The same value, currency and
+    percent sign; the same unit when b has one; else the same thing counted: the head of either
+    is among the words around the other, or neither has a head."""
+    if a.cur != b.cur or a.pct != b.pct:
+        return False
+    if b.unit:
+        return a.unit == b.unit
+    if b.head is None and a.head is None:
+        return True
+    return _in(b.head, a.near) or _in(a.head, b.near)
 
 
 NAME_TOKENS = re.compile(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*")
@@ -509,12 +621,8 @@ class AfterIndex:
     def __init__(self, after_n, longest_name=1):
         self.text = after_n
         self.nums = {}
-        for m in VNUMBER.finditer(after_n):
-            self.nums.setdefault(_vvalue(m), []).append(
-                (cur_of(m), strong_unit(m) or _near_unit(after_n, m.start())))
-        for m in WORD_NUM.finditer(after_n):
-            self.nums.setdefault(str(WORD_NUMBERS[m.group(1).lower()]), []).append(
-                ("", _near_unit(after_n, m.start())))
+        for _shown, _bare, num in number_occurrences(after_n, near_units=True):
+            self.nums.setdefault(num.val, []).append(num)
         self.names, self.lower_names = set(), set()
         n = max(1, min(longest_name, 12))
         for run in NAME_TOKENS.finditer(after_n):
@@ -528,16 +636,19 @@ class AfterIndex:
             rx = dict(FACTS)[kind]
             self.tokens[kind] = {x.group(0).strip().lower() for x in rx.finditer(after_n)}
 
+    def number_kept(self, num):
+        """Does a number of the after text keep this before number? See _num_match."""
+        return any(_num_match(num, a) for a in self.nums.get(num.val, ()))
+
     def present(self, kind, value):
-        """Is this fact in the after text? A number or a name must stand as its own token: "3"
-        inside "2030" or "EU" inside "EUR" is not the same fact. A number needs the same currency
-        ("$5" is not "5 cents"), and no other unit ("16GB" is not "16MB"; "3 days" may become
-        "3 business days"). A one-word name may change case: "Ship it" can become "we ship"."""
-        v = _norm(value)
+        """Is this fact in the after text? A number (a Num) or a name must stand as its own
+        token: "3" inside "2030" or "EU" inside "EUR" is not the same fact. A number needs the
+        same currency ("$5" is not "5 cents"), the same unit ("16GB" is not "16MB"; "3 days" may
+        become "3 business days") and the same thing counted ("40 teams" is not "40 seats"). A
+        one-word name may change case: "Ship it" can become "we ship"."""
         if kind == "number":
-            val, cur, unit = _num_fact(value)
-            return any((not cur or c == cur) and (unit is None or u == unit)
-                       for c, u in self.nums.get(val, ()))
+            return self.number_kept(value)
+        v = _norm(value)
         if kind == "name":
             if v in self.names:
                 return True
@@ -798,6 +909,18 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # name, so cutting it as advised is not a lost fact.
     import deslop_lint as L  # noqa: PLC0415
     fb = fact_set(before, known, L.cut_word_starts(before))
+    # Numbers are read with what they count, one fact per number and noun: "40 teams" and
+    # "40 seats" are two facts, and one does not keep the other.
+    nums = {}
+    for shown, bare, num in number_occurrences(LIST_MARKS.sub(lambda m: m.group(1) + " " * len(m.group(2)),
+                                                              before)):
+        if shown in nums:
+            nums[shown][1].near = nums[shown][1].near | num.near
+        else:
+            nums[shown] = (bare, num)
+    fb.pop("number", None)
+    if nums:
+        fb["number"] = set(nums)
     longest = max((len(n.split()) for n in fb.get("name", ())), default=1)
     idx = AfterIndex(_norm(after), longest)
     lost_total = 0
@@ -807,14 +930,16 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     if flips:
         fb["negation"] = set(flips)
     lost_by = {kind: sorted(fb[kind]) if kind == "negation" else
-               sorted(v for v in fb[kind] if not idx.present(kind, v)) for kind in fb}
+               sorted(v for v in fb[kind] if not idx.present(kind, nums[v][1] if kind == "number" else v))
+               for kind in fb}
     # A number or name inside a lost id, date, link or quote ("123" in "ABC-123") is the same loss,
     # reported once, under the bigger fact.
     inner = _inner_tokens([v for k, vs in lost_by.items()
                            if k not in ("number", "name") and not k.startswith("negation") for v in vs])
     for kind in ("number", "name"):
         if kind in lost_by:
-            lost_by[kind] = [v for v in lost_by[kind] if v not in inner]
+            lost_by[kind] = [v for v in lost_by[kind] if v not in inner
+                             and not (kind == "number" and nums[v][0] in inner)]
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -827,6 +952,8 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
         for v in lost:
             tok = negation_waived(flips[v], allow_drop) if kind.startswith("negation") else None
             tok = tok or _allowed(v, allow_drop)
+            if tok is None and kind == "number":
+                tok = _allowed(nums[v][0], allow_drop)
             if tok is None:
                 kept.append(v)
             else:

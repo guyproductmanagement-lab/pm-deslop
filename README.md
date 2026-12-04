@@ -95,14 +95,14 @@ It is one folder of Python with no dependencies, so it runs alone as a CLI too.
 
 What sets it apart from a banlist:
 
-- Fact checks in both directions: a cut may not drop or change a number (with its currency and unit), date, id, version, name, link, path, quote or negation
+- Fact checks in both directions: a cut may not drop or change a number (with its currency, unit and what it counts), date, id, version, name, link, path or quote, or flip a negation
 - A rewrite may not add a fact that no source holds, or pair a number with another noun ("4 hours" where the source says "4 minutes")
 - A send gate: `check` writes a receipt keyed by a hash of the text
 - A hook holds a send, a clipboard copy or the end of a turn until the text has that receipt
 - A learning loop that unlearns: unused rules expire and overridden rules retire
 - A new rule that fires on your own writing never goes live
 
-The fact checks compare tokens, not meaning. They see numbers with their currency and unit (`$5` is not `5 cents`, `16GB` is not `16MB`, `3` is `three`), dates, ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A claim restated in other words, or a changed verb with no number or negation on it, gets past them.
+The fact checks compare tokens, not meaning. They see numbers with their currency, unit and what they count (`$5` is not `5 cents`, `16GB` is not `16MB`, `40 teams` is not `40 seats`, `3` is `three`), dates, ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO". A sentence cut whole, with no number, name, date, id, version, link, path or quote in it, is not checked, and its negation goes with it: cutting "The export was not fast." passes. A claim restated in other words, or a changed verb with no number or negation on it, gets past them too.
 
 How the cut side decides a capitalised word is a name:
 
@@ -437,8 +437,8 @@ BasedOnStyles = Deslop
 ## Tests
 
 ```bash
-python3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
-py -3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
+python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
+py -3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
 claude plugin validate --strict .
 claude plugin validate --strict plugins/deslop
 ```

@@ -3,11 +3,11 @@
 Plain `unittest`, standard library only. From the repo root:
 
 ```bash
-python3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
-py -3 -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
+python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
+py -3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
 ```
 
-Each file also runs alone, for example `python3 -I plugins/deslop/tests/test_learn.py` (`py -3 -I ...` on Windows). It takes about 50 seconds.
+The full run takes about 50 seconds. `-B` keeps Python from writing `__pycache__` folders into the clone. Each file also runs alone, for example `python3 -B -I plugins/deslop/tests/test_learn.py` (`py -3 -B -I ...` on Windows).
 
 Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` point at a temp folder for the whole run, and any `CLAUDE_PLUGIN_OPTION_*` in your shell is cleared. Nothing in your home folder is read or written. All text in the tests and fixtures is invented.
 
@@ -39,6 +39,8 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
   - A scene opener is cut as a whole clause, so no word in it ("AI" in "In the age of AI") is a lost name, while a name after it still is; ordinary words at a sentence start ("Attendees") or in a Title Case title ("Scale") are not names, while a title name seen elsewhere, a list of people, a name with a name's shape (`GitHub`) and a `known_names` entry still are
   - The added-fact check flags an invented number, spelled-out count, date, name, id, percent and link, and a second source clears a flag
   - Swapped numbers, a changed noun after a number, a dropped or added negation, and a new name at a sentence start are flagged; verify counts small numbers and single names
+  - Counts: a number keeps what it counts, so "Three customers", "40 teams" or "2 points" cut is lost even when the same value stays with another noun ("3 bugs", "40 seats"), a currency ("$40") or a percent sign ("2%"); the same count said another way ("40 engineering teams", "rows moved: 4,212", "3 days" for "3 business days") passes; `--allow-drop "40"` waives "40 teams"
+  - A sentence cut whole takes its negation unchecked ("The export was not fast." cut passes), as the README says; "Don't" at a sentence start is no name
   - Parity: a name cut anywhere is lost, a sentence start included ("Acme approved it"), and ordinary sentence starts ("However", "Customers", "Prior to") are not names; a name ending in -ly ("Ledgerly", "Kelly") at a sentence start is a name, an adverb ("Quickly", "Surprisingly") is not; a changed currency (`$`, `€`, `£`, cents, USD), glued unit (`16GB`, `5ms`) or version (`v3`) is lost in verify and new in the added-fact check; the same fact in other words (`5 dollars`, `16 GB`, `5s`, `1,200` for `1.2k`) passes; `3` and `three` are one fact
   - Negation: paraphrases that keep the meaning pass ("lacks SSO support", "is without", "unsupported", "fails to", "non-blocking"); a dropped one is still caught; `--allow-drop WORD` waives one in verify, in the added-fact check and in check
   - Subject negation: "Nothing on your end caused the charge" matches "was not caused by anything on your end", and "nobody", "no one" and "none" work the same way; dropping or adding one ("Nothing caused the charge" to "The bank caused the charge") is caught in verify and the added-fact check; `--allow-drop nothing` or `--allow-drop "no one"` waives it

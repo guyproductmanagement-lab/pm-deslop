@@ -369,6 +369,53 @@ class FactParity(unittest.TestCase):
         ok, rows = lost(before, "The migration took two weeks. We hired 2 engineers.")
         self.assertTrue(ok, rows)
 
+    def test_a_dropped_count_is_not_hidden_by_the_same_value_with_another_noun(self):
+        cases = [
+            ("Three customers asked for the export. We fixed 3 bugs in May.", "We fixed 3 bugs in May.",
+             "Three customers"),
+            ("We serve 40 teams. The plan has 40 seats.", "The plan has 40 seats.", "40 teams"),
+            ("We serve 40 teams. The plan costs $40.", "The plan costs $40.", "40 teams"),
+            ("Revenue grew 2% and churn fell 2 points.", "Revenue grew 2% and churn fell.", "2 points"),
+            ("We serve 40 teams. Ticket count: 40.", "Ticket count: 40.", "40 teams"),
+            ("We serve 40 teams in 3 regions.", "We serve teams in 3 regions.", "40 teams"),
+            ("The migration took 2 weeks. We hired 2 engineers.", "We hired 2 engineers. It took 3 weeks.",
+             "2 weeks"),
+        ]
+        for before, after, gone in cases:
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertFalse(ok, rows)
+                self.assertIn(f"    {gone}", rows)
+                ok, rows = lost(before, after, allow_drop=(gone,))
+                self.assertTrue(ok, rows)
+        # The number alone waives it too: --allow-drop "40" covers "40 teams".
+        ok, rows = lost("We serve 40 teams. The plan has 40 seats.", "The plan has 40 seats.", allow_drop=("40",))
+        self.assertTrue(ok, rows)
+
+    def test_a_count_said_another_way_is_kept(self):
+        for before, after in (("We serve 40 teams.", "We serve 40 engineering teams."),
+                              ("We serve 40 engineering teams today.", "We serve 40 teams."),
+                              ("We moved 4,212 rows today for the team.", "Rows moved: 4,212."),
+                              ("It takes 3 business days to ship it to you.", "It takes 3 days."),
+                              ("Three customers asked for it.", "3 customers asked."),
+                              ("The plan costs $40.", "The plan costs $40 a seat."),
+                              ("We serve 40 teams. The plan has 40 seats.", "40 seats, 40 teams.")):
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertTrue(ok, rows)
+
+    def test_a_contraction_at_a_sentence_start_is_no_name(self):
+        ok, rows = lost("Thanks for the update. Don't hesitate to reach out. We shipped it.", "We shipped it.")
+        self.assertTrue(ok, rows)
+
+    def test_a_sentence_cut_whole_takes_its_negation_unchecked(self):
+        """As the README says: a cut sentence with no hard fact in it is not checked, negated or
+        not. A negation is checked for a flip, not for a cut."""
+        for before in ("The export was not fast. We shipped it.", "Nothing failed. We shipped it."):
+            with self.subTest(before=before):
+                ok, rows = lost(before, "We shipped it.")
+                self.assertTrue(ok, rows)
+
     def test_a_changed_currency_unit_or_version_is_lost_and_new(self):
         cases = [
             ("The seat price is $5 per month, billed yearly.", "The seat price is €5 per month."),
