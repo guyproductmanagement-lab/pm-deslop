@@ -122,7 +122,7 @@ When verify still flags an ordinary word or flagged slop as a lost name, do not 
 4. `deslop.py verify before after` proves the cut kept every fact. A dropped fact is reported as LOST, and an added negation ("not refunded") as ADDED. With a cut floor set (off by default), it also proves the prose shrank by that much.
 5. `deslop.py facts rewrite source...` flags every fact in the rewrite that none of the sources hold.
 6. `deslop.py names` flags one thing called by two names, from name sets in your config, on the same line or on different lines. Only a name in brackets right after another, "BS (the Billing Service)", is a gloss and does not count.
-7. The score spreads each finding's weight over the text's length; a text passes at the pass mark (80 by default) with no error-level finding.
+7. The score spreads each finding's weight over the text's length; a text passes at the pass mark (80 by default) with no error-level finding. So a text with only warnings can pass: a pass means no blocker, not that no stock phrase is left.
 8. `deslop.py check` runs all of the above and writes a receipt when everything passes.
 9. With the plugin's `gate` option on, hooks hold a send or the end of a turn until the text has a receipt.
 10. Your corrections become rules; your overrides retire them.

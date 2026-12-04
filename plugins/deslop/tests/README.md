@@ -31,6 +31,7 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
   - fix leaves a dash between two range words alone: quarters (`Q3`), months, weekdays, percents, prices and years
   - fix never makes a comma splice: a lone dash before a full clause becomes a semicolon, two dashes around an aside become commas, and a dash it cannot read is left alone
   - More stock AI phrasings ("Haulio is thrilled to announce", "which is a significant milestone", "Please don't hesitate to", "key takeaways from", "actionable insights", "Whether you are a startup or an enterprise", "We leverage") fire; `multi-sentence-bullet` counts two short sentences after a bold label
+  - Support and announcement phrasings ("I completely understand your frustration", "Please note that", "If you have any other questions", "more important than ever", "a pivotal moment in our journey", "work smarter, not harder", ", enabling leaders to", "Rest assured", "Together, we can unlock new possibilities") fire, and near misses ("Note that", ", enabling faster reads") do not
   - Speed: 200 KB of spaces, tabs, letters, stops, em dashes, prose, "<" or "<!--" lints in under the bound
 - `test_facts.py`
   - verify passes a clean cut and rejects each kind of lost fact; `--allow-drop`, the floor and `--grew`; the floor is off by default, and its rejection says how to pass a targeted edit (`--floor 0`)

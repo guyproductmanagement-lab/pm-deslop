@@ -97,7 +97,9 @@
     "a testament to": "shows",
     "for all intents and purposes": "cut it",
     "the fact of the matter is": "cut it",
-    "we leverage": "we use, or say how"
+    "we leverage": "we use, or say how",
+    "rest assured": "cut it, then say what you will do",
+    "every step of the way": "cut it, or say what you will do"
    },
    "why": "Wordy phrases with an exact short form.",
    "examples": {
@@ -120,14 +122,15 @@
    "category": "filler",
    "level": "warning",
    "message": "lead-in that announces a point instead of making it",
-   "pattern": "\\b(?P<show>it should be noted|it is worth noting|it's worth noting|it is worth mentioning|it is important to note|it's important to note|it bears mentioning) that\\s+(?P<next>\\w)",
+   "pattern": "\\b(?P<show>it should be noted|it is worth noting|it's worth noting|it is worth mentioning|it is important to note|it's important to note|it's worth mentioning|it bears mentioning|it bears noting|please note) that\\s+(?P<next>\\w)",
    "flags": "i",
    "fixer": "drop-lead-in",
    "suggest": "cut it and start with the point",
    "why": "The sentence says it is about to say something; the next words are the point.",
    "examples": {
     "bad": [
-     "It is worth noting that the cache resets at midnight."
+     "It is worth noting that the cache resets at midnight.",
+     "Please note that it takes 5 days."
     ],
     "good": [
      "Note the cache resets at midnight. It is worth a look."
@@ -136,6 +139,10 @@
      [
       "It is worth noting that the cache resets at midnight. We checked twice.",
       "The cache resets at midnight. We checked twice."
+     ],
+     [
+      "Please note that it takes 5 days.",
+      "It takes 5 days."
      ]
     ]
    }
@@ -255,7 +262,11 @@
     "ongoing commitment": "cut it",
     "actionable insights": "say what the reader can do",
     "unlock the full potential": "say what it lets you do",
-    "committed to ensuring": "say what you will do"
+    "committed to ensuring": "say what you will do",
+    "fosters": "builds, encourages",
+    "fostered": "built, encouraged",
+    "unwavering": "cut it, or say what you will do",
+    "informed decisions": "say what they will decide"
    },
    "why": "Words that are far more common in model output than in human writing (Wikipedia, Signs of AI writing).",
    "examples": {
@@ -373,7 +384,7 @@
    "category": "chatbot",
    "level": "warning",
    "message": "stock sign-off",
-   "pattern": "\\b(?:let me know if you|feel free to (?:reach out|ask|let me know)|happy to help|hope (?:this|that) makes sense|(?:don't|do not) hesitate to (?:reach out|ask|contact|get in touch)|is there anything else(?! I can))\\b",
+   "pattern": "\\b(?:let me know if you|feel free to (?:reach out|ask|let me know)|happy to help|hope (?:this|that) makes sense|(?:don't|do not) hesitate to (?:reach out|ask|contact|get in touch)|is there anything else(?! I can)|if you have any (?:other |further |more )?questions|should you have any (?:other |further )?(?:questions|concerns)|(?:we are|we're|i am|i'm) always here to help)\\b",
    "flags": "i",
    "suggest": "cut it, or ask the one question you need answered",
    "why": "Chat models close on an open offer. People write these too, so it is a warning, and fix never deletes it.",
@@ -381,7 +392,9 @@
     "bad": [
      "Feel free to reach out with questions.",
      "Let me know if you need more.",
-     "Please don't hesitate to contact us."
+     "Please don't hesitate to contact us.",
+     "If you have any other questions, we are always here to help!",
+     "Should you have any questions or concerns, write to us."
     ],
     "good": [
      "Tell me by Friday if the rollout can start; the 3 EU regions wait on it."
@@ -414,7 +427,7 @@
    "category": "chatbot",
    "level": "warning",
    "message": "stock opener",
-   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado)|(?:^|(?<=[.!?] ))certainly[.,]",
+   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:i'm|i am|we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado|i (?:completely |totally |fully )?understand (?:your|the) frustration|i(?: have|'ve) gone ahead and)|(?:^|(?<=[.!?] ))certainly[.,]",
    "flags": "im",
    "suggest": "cut it and start with the answer",
    "why": "Assistant openers (Wikipedia, Signs of AI writing). People write them too, so they are warnings.",
@@ -423,7 +436,10 @@
      "Let's dive in: the export runs nightly.",
      "Certainly. Here is the plan.",
      "Haulio is thrilled to announce live ETAs.",
-     "We can't wait to show you what's next."
+     "We can't wait to show you what's next.",
+     "I'm excited to share that the export is live.",
+     "I completely understand your frustration.",
+     "I have gone ahead and issued the refund."
     ],
     "good": [
      "We dove into the logs, and the export certainly ran.",
@@ -572,13 +588,14 @@
    "category": "puffery",
    "level": "warning",
    "message": "an -ing tail that claims significance without showing it",
-   "pattern": "[,;] (?:highlight|underscor|showcas|demonstrat|reflect|illustrat|exemplif|cement|solidif|reaffirm|reinforc|emphasiz|spotlight|herald|usher)ing\\b|\\b(?:thus|thereby|hence) (?:highlight|underscor|showcas|demonstrat|reflect|illustrat|cement|solidif|reinforc|emphasiz)ing\\b|\\bpaving the way\\b|\\bushering in\\b",
+   "pattern": "[,;] (?:empower|highlight|underscor|showcas|demonstrat|reflect|illustrat|exemplif|cement|solidif|reaffirm|reinforc|emphasiz|spotlight|herald|usher)ing\\b|\\b(?:thus|thereby|hence) (?:highlight|underscor|showcas|demonstrat|reflect|illustrat|cement|solidif|reinforc|emphasiz)ing\\b|[,;] enabling (?:\\w+ ){0,2}(?:teams|leaders|users|customers|businesses|organi[sz]ations|people|you|us|them) to\\b|\\bpaving the way\\b|\\bushering in\\b",
    "flags": "i",
    "suggest": "cut the tail, or say what it shows with a fact",
    "why": "Superficial analysis by trailing participle (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
-     "The team shipped the export, highlighting its commitment to speed."
+     "The team shipped the export, highlighting its commitment to speed.",
+     "The dashboard went live, enabling leaders to act sooner."
     ],
     "good": [
      "The team shipped the export, and reflecting on it later, we kept the old format."
@@ -590,7 +607,7 @@
    "category": "puffery",
    "level": "warning",
    "message": "significance or legacy puffery",
-   "pattern": "\\b(?:a (?:landmark|watershed|defining|historic|seminal) (?:moment|year|shift|achievement)|cements? (?:our|its|their|the) (?:legacy|place|position|status)|marks? a (?:major|significant|new) (?:milestone|chapter|era)|(?:is|was|as) a (?:major|significant|huge|key) milestone|marking a (?:major|significant|new) (?:milestone|chapter|era)|for (?:generations|years) to come|leaves? a lasting (?:legacy|mark|impact)|(?:enduring|lasting) legacy|will be remembered as|rich (?:history|heritage|tradition)|(?:an? )?(?:important|major|significant|big) step forward)\\b",
+   "pattern": "\\b(?:a (?:landmark|watershed|defining|historic|seminal) (?:moment|year|shift|achievement)|cements? (?:our|its|their|the) (?:legacy|place|position|status)|marks? a (?:major|significant|new) (?:milestone|chapter|era)|(?:is|was|as) a (?:major|significant|huge|key) milestone|marking a (?:major|significant|new) (?:milestone|chapter|era)|for (?:generations|years) to come|leaves? a lasting (?:legacy|mark|impact)|(?:enduring|lasting) legacy|will be remembered as|rich (?:history|heritage|tradition)|(?:an? )?(?:important|major|significant|big) step forward|more (?:important|critical|crucial|vital|relevant) than ever|(?:represents|marks) a (?:pivotal|defining|key|significant|major) moment|(?:moment|milestone|step|chapter) in (?:our|its|their) journey)\\b",
    "flags": "i",
    "suggest": "the plain fact, no claim of importance",
    "why": "Undue emphasis on significance and legacy (Wikipedia, Signs of AI writing).",
@@ -598,7 +615,9 @@
     "bad": [
      "Version 2 marks a significant milestone for the project.",
      "It is an important step forward in our work.",
-     "We passed 1,000 drivers, which is a significant milestone."
+     "We passed 1,000 drivers, which is a significant milestone.",
+     "Collaboration is more important than ever.",
+     "Release 3.4.0, a significant milestone in our journey, ships today."
     ],
     "good": [
      "Version 2 adds the export. The milestone for it was March."
@@ -610,13 +629,14 @@
    "category": "puffery",
    "level": "warning",
    "message": "sales word with no fact behind it",
-   "pattern": "\\b(?:groundbreaking|unparalleled|unrivall?ed|second to none|best-in-class|world-class|state-of-the-art|industry-leading|market-leading|top-tier|gold standard|exciting (?:updates?|news|features?)|stunning|breathtaking|transformative|revolutioni[sz](?:e|es|ed|ing))\\b",
+   "pattern": "\\b(?:groundbreaking|unparalleled|unrivall?ed|second to none|best-in-class|world-class|state-of-the-art|industry-leading|market-leading|top-tier|gold standard|work smarter,? not harder|exciting (?:updates?|news|features?)|stunning|breathtaking|transformative|revolutioni[sz](?:e|es|ed|ing))\\b",
    "flags": "i",
    "suggest": "the measured fact",
    "why": "Promotional language (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
-     "A groundbreaking export for every team."
+     "A groundbreaking export for every team.",
+     "It helps you work smarter, not harder."
     ],
     "good": [
      "An export that finishes in 2 seconds for files under 1 GB."
@@ -628,13 +648,14 @@
    "category": "puffery",
    "level": "warning",
    "message": "cheer in place of an ending",
-   "pattern": "\\b(?:the future (?:looks|is) (?:bright|exciting|promising)|exciting times|endless possibilities|the possibilities are endless|watch this space|stay tuned|onwards and upwards|the sky's the limit|the best is yet to come|great things (?:ahead|to come)|an exciting (?:time|journey|chapter)|it'?s (?:been )?(?:a|an incredible|quite a) journey)\\b",
+   "pattern": "\\b(?:the future (?:looks|is) (?:bright|exciting|promising)|exciting times|endless possibilities|the possibilities are endless|watch this space|stay tuned|onwards and upwards|the sky's the limit|the best is yet to come|together,? we (?:can|will) (?:unlock|build|shape|achieve|create|transform)|unlock (?:new|endless) possibilities|great things (?:ahead|to come)|an exciting (?:time|journey|chapter)|it'?s (?:been )?(?:a|an incredible|quite a) journey)\\b",
    "flags": "i",
    "suggest": "end on the fact, not the cheer",
    "why": "Upbeat closers are a stock model ending.",
    "examples": {
     "bad": [
-     "The export is live. The future looks bright!"
+     "The export is live. The future looks bright!",
+     "Together, we can unlock new possibilities!"
     ],
     "good": [
      "The export is live. The import ships in April."

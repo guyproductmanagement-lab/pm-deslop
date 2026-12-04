@@ -364,6 +364,32 @@ class Defaults(T.TempDir, unittest.TestCase):
             with self.subTest(text=text):
                 self.assertIn(rule, fired(text))
 
+    def test_stock_support_and_announcement_phrases_fire(self):
+        for text, rule in (("I completely understand your frustration.", "stock-opener"),
+                           ("I have gone ahead and issued the refund.", "stock-opener"),
+                           ("I'm excited to share that the export is live.", "stock-opener"),
+                           ("Please note that it takes 5 days.", "throat-clearing"),
+                           ("It's worth mentioning that the rollout takes 2 days.", "throat-clearing"),
+                           ("If you have any other questions, we are always here to help!", "sign-off"),
+                           ("Should you have any questions or concerns, write to us.", "sign-off"),
+                           ("In an era where collaboration is more important than ever, we ship.", "puffery"),
+                           ("This represents a pivotal moment in our journey.", "puffery"),
+                           ("Release 3.4.0, a significant milestone in our journey, ships today.", "puffery"),
+                           ("It helps you work smarter, not harder.", "promo"),
+                           ("It fosters meaningful collaboration.", "ai-vocab"),
+                           ("We stay with you, with unwavering care.", "ai-vocab"),
+                           ("The dashboard went live, enabling leaders to make informed decisions.", "significance-tail"),
+                           ("Rest assured, the export is safe.", "filler"),
+                           ("We support you every step of the way.", "filler"),
+                           ("Together, we can unlock new possibilities!", "upbeat-closer")):
+            with self.subTest(text=text):
+                self.assertIn(rule, fired(text))
+        for text in ("We cached the table, enabling faster reads.",
+                     "Note that the cache resets at midnight.",
+                     "Together we fixed the export on Monday."):
+            with self.subTest(text=text):
+                self.assertEqual(fired(text), set())
+
     def test_ordinary_docs_raise_no_error_and_little_noise(self):
         readme = (T.PLUGIN.parent.parent / "README.md").read_text(encoding="utf-8")
         found = L.lint(readme)
