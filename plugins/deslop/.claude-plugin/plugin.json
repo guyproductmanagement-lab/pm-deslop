@@ -7,6 +7,9 @@
   },
   "homepage": "https://github.com/guyproductmanagement-lab/deslop",
   "license": "MIT",
+  "network": {
+    "hosts": []
+  },
   "keywords": [
     "writing",
     "lint",
