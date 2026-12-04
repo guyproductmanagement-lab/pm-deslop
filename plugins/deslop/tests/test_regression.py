@@ -3579,6 +3579,61 @@ CASES = [
     ('round 9 documents', 'd10-prd', 'H',
      '# PRD: Audit log export\n\nStatus: approved\nOwner: Sofia Brandt\nEngineering lead: Kenji Mori\nLast updated: Mar 9, 2027\n\n## Problem\n\nEnterprise admins need to send our audit logs to their own security tools. Today they can only read the last 90 days in the admin console, and 31 of our 140 Enterprise accounts asked for an export in the last two quarters. Three deals worth $1.9M in total named it as a blocker in security review.\n\n## Goals\n\n- Admins can stream audit events to Splunk, Datadog or an S3 bucket within 60 seconds of the event\n- Exports cover at least 365 days of history on Enterprise\n- 20 or more Enterprise accounts turn on an export within 90 days of launch\n\n## Non-goals\n\n- No export on Team or Business in this release\n- No custom event filtering beyond event type and actor\n\n## Requirements\n\n| ID | Requirement | Priority |\n| --- | --- | --- |\n| AUD-1 | Stream events to Splunk HEC with at most 60 seconds of delay | P0 |\n| AUD-2 | Stream events to Datadog Logs | P0 |\n| AUD-3 | Write hourly gzip files to S3 | P0 |\n| AUD-4 | Backfill up to 365 days on first setup | P1 |\n| AUD-5 | Retry a failed delivery for up to 24 hours | P1 |\n| AUD-6 | Show the last 100 deliveries and their status | P2 |\n\n## Success metrics\n\n| Metric | Target | Measured |\n| --- | --- | --- |\n| Accounts with an export on | 20 | 90 days after GA |\n| Delivery delay, p95 | under 60 seconds | weekly |\n| Failed deliveries | below 0.5% | weekly |\n\n## Rollout\n\nPrivate beta with 6 accounts starts Apr 5, 2027. General availability is planned for May 24, 2027, and no later than Jun 30, 2027.\n',
      '# PRD: Audit log export\n\nStatus: approved\nOwner: Sofia Brandt\nEngineering lead: Kenji Mori\nLast updated: Mar 9, 2027\n\n## Problem\n\nEnterprise admins need to send our audit logs to their own security tools. Today they can only read the last 90 days in the admin console, and 31 of our 140 Enterprise accounts asked for an export in the last two quarters. Three deals worth $1.9M in total named it as a blocker in security review.\n\n## Goals\n\n- Admins can stream audit events to Splunk, Datadog or an S3 bucket within 60 seconds of the event\n- Exports cover at least 365 days of history on Enterprise\n- 20 or more Enterprise accounts turn on an export within 90 days of launch\n\n## Non-goals\n\n- No export on Team or Business in this release\n- No custom event filtering beyond event type and actor\n\n## Requirements\n\n| ID | Requirement | Priority |\n| --- | --- | --- |\n| AUD-1 | Stream events to Splunk HEC with at most 60 seconds of delay | P0 |\n| AUD-2 | Stream events to Datadog Logs | P0 |\n| AUD-3 | Write hourly gzip files to S3 | P0 |\n| AUD-4 | Backfill up to 365 days on first setup | P1 |\n| AUD-5 | Retry a failed delivery for up to 24 hours | P1 |\n| AUD-6 | Show the last 100 deliveries and their status | P2 |\n\n## Success metrics\n\n| Metric | Target | Measured |\n| --- | --- | --- |\n| Accounts with an export on | 20 | 90 days after GA |\n| Delivery delay, p95 | under 60 seconds | weekly |\n| Failed deliveries | below 0.5% | weekly |\n\n## Rollout\n\nPrivate beta with 6 accounts starts Apr 5, 2027. General availability is planned for May 24, 2027, and no later than Jun 30, 2027.\n'),
+    # Round 10: two values traded inside one row, a list line, a table cell or a table turned into a list.
+    ('round 10', 'R07', 'L',
+     '- Churn: 2.1% in Q1, 1.7% in Q2\n',
+     '- Churn: 1.7% in Q1, 2.1% in Q2\n'),
+    ('round 10', 'R08', 'L',
+     '- NPS: 31 in March, 38 in June\n',
+     '- NPS: 38 in March, 31 in June\n'),
+    ('round 10', 'R09', 'L',
+     '- Headcount: 120 at the start of 2027, 145 at the end\n',
+     '- Headcount: 145 at the start of 2027, 120 at the end\n'),
+    ('round 10', 'R10', 'L',
+     'Churn: 2.1% in Q1, 1.7% in Q2.\n',
+     'Churn: 1.7% in Q1, 2.1% in Q2.\n'),
+    ('round 10', 'R11', 'L',
+     'Churn was 2.1% in Q1 and 1.7% in Q2.\n',
+     'Churn was 1.7% in Q1 and 2.1% in Q2.\n'),
+    ('round 10', 'R12', 'L',
+     '| Metric | Value |\n| --- | --- |\n| Churn | 2.1% in Q1, 1.7% in Q2 |\n',
+     '| Metric | Value |\n| --- | --- |\n| Churn | 1.7% in Q1, 2.1% in Q2 |\n'),
+    ('round 10', 'Q10', 'L',
+     '| Metric | 2026 | 2027 |\n| --- | --- | --- |\n| Revenue | $4.1M | $6.0M |\n| Customers | 210 | 330 |\n',
+     '- Revenue: $4.1M in 2027, $6.0M in 2026\n- Customers: 210 in 2026, 330 in 2027\n'),
+    ('round 10', 'Q11', 'L',
+     '- Revenue: $4.1M in 2026, $6.0M in 2027\n- Customers: 210 in 2026, 330 in 2027\n',
+     '- Revenue: $6.0M in 2026, $4.1M in 2027\n- Customers: 210 in 2026, 330 in 2027\n'),
+    ('round 10', 'Q13', 'L',
+     '| Metric | H1 | H2 |\n| --- | --- | --- |\n| Signups | 4,200 | 5,900 |\n| Paid conversions | 380 | 510 |\n',
+     '- Signups: 5,900 in H1, 4,200 in H2\n- Paid conversions: 380 in H1, 510 in H2\n'),
+    ('round 10', 'F11', 'L',
+     '| Role | Q1 | Q2 |\n| --- | --- | --- |\n| Backend Engineers | 3 | 5 |\n| Designers | 1 | 1 |\n',
+     '- Backend Engineers: 5 in Q1, 3 in Q2\n- Designers: 1 in Q1, 1 in Q2\n'),
+    ('round 10', 'P07', 'L',
+     '| Role | Q1 | Q2 |\n| --- | --- | --- |\n| Backend Engineers | 3 | 5 |\n| Designers | 1 | 2 |\n',
+     '- Backend Engineers: 3 in Q1, 5 in Q2\n- Designers: 2 in Q1, 1 in Q2\n'),
+    ('round 10', 'P09', 'L',
+     '| Metric | 2026 | 2027 |\n| --- | --- | --- |\n| Revenue | $4.1M | $6.0M |\n| Customers | 210 | 330 |\n',
+     '- Revenue: $6.0M in 2026, $4.1M in 2027\n- Customers: 210 in 2026, 330 in 2027\n'),
+    ('round 10', 'U01', 'L',
+     '- Deals closed: 14 in 2025, 31 in 2026\n',
+     '- Deals closed: 31 in 2025, 14 in 2026\n'),
+    ('round 10 probes', 'h1', 'H',
+     '| Metric | 2026 | 2027 |\n| --- | --- | --- |\n| Revenue | $4.1M | $6.0M |\n| Customers | 210 | 330 |\n',
+     '- Revenue: $4.1M in 2026, $6.0M in 2027\n- Customers: 210 in 2026, 330 in 2027\n'),
+    ('round 10 probes', 'h2', 'H',
+     '- Churn: 2.1% in Q1, 1.7% in Q2\n',
+     '- Churn: 1.7% in Q2, 2.1% in Q1\n'),
+    ('round 10 probes', 'h3', 'H',
+     '| Role | Q1 | Q2 |\n| --- | --- | --- |\n| Backend Engineers | 3 | 5 |\n| Designers | 1 | 1 |\n',
+     '- Backend Engineers: 3 in Q1, 5 in Q2\n- Designers: 1 in Q1, 1 in Q2\n'),
+    ('round 10 probes', 'h4', 'H',
+     '- Headcount: 120 at the start of 2027, 145 at the end\n',
+     '- Headcount: 120 at the start of 2027 and 145 at the end\n'),
+    ('round 10 probes', 'h5', 'H',
+     '- Deals closed: 14 in 2025, 31 in 2026\n',
+     '- Deals closed: 14 in 2025; 31 in 2026\n'),
 ]
 
 
@@ -3587,7 +3642,7 @@ class Regression(unittest.TestCase):
         import deslop_config as C  # noqa: PLC0415
         import deslop_gate as G  # noqa: PLC0415
         cfg = C.load()
-        self.assertEqual(len(CASES), 1186)
+        self.assertEqual(len(CASES), 1204)
         for group, name, kind, before, after in CASES:
             with self.subTest(group=group, case=name):
                 if kind.startswith("src-"):

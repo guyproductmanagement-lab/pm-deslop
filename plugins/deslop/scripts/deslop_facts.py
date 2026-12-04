@@ -2695,6 +2695,55 @@ def _facts_differ(bf, af):
     return [f for f in gone if f[0] in kinds]
 
 
+_PIECE_SPLIT = re.compile(r"\s*[;,]\s+|\s+(?:and|vs\.?|versus)\s+|\s+/\s+")
+_PIECE_STOP = {"in", "at", "on", "of", "the", "for", "by", "a", "an", "to", "from", "was", "is", "were",
+               "are", "during", "per", "as", "and", "with"}
+
+
+def _value_pieces(cols, heads):
+    """[(value key, subject words)] of a row: each value with the words of its own piece of the
+    cell ("2.1% in Q1" is 2.1% with "q1") and its column header ("| Q1 |" over "| 3 |"). A piece
+    with no value, or more than one, says nothing here."""
+    out = []
+    for c, cell in cols:
+        hw = set(_row_key(heads.get(c, "")).split()) if c and not c.startswith("#") else set()
+        for piece in _PIECE_SPLIT.split(cell):
+            nums = number_occurrences(piece)
+            # A bare year next to a value is its subject: "14 in 2025".
+            vals = [n for n in nums if not (len(nums) > 1 and not n.cur and not n.pct
+                                            and re.fullmatch(r"(?:19|20)\d\d", n.val))]
+            if len(vals) != 1:
+                continue
+            n = vals[0]
+            rest = piece.replace(n.shown, " ", 1) if n.shown and n.shown in piece else piece
+            words = {w for w in re.findall(r"[a-z0-9]+", rest.lower()) if w not in _PIECE_STOP}
+            words.discard(n.val)
+            out.append(((n.val, n.cur, n.pct, "-" if _effective_dir(n) == "down" else ""), words | hw))
+    return out
+
+
+def _traded_in_row(bcols, acols, bheads, aheads):
+    """True when a row's values changed places between their own subjects, inside one cell or
+    between cells: "- Churn: 2.1% in Q1, 1.7% in Q2" now "1.7% in Q1, 2.1% in Q2", or a table
+    row "| Engineers | 3 | 5 |" under "Q1 | Q2" now "- Engineers: 5 in Q1, 3 in Q2"."""
+    bp, ap = _value_pieces(bcols, bheads), _value_pieces(acols, aheads)
+    if len(bp) < 2 or len(ap) < 2 or not all(w for _v, w in bp) or not all(w for _v, w in ap):
+        return False
+    bvals = [v for v, _w in bp]
+    avals = [v for v, _w in ap]
+    for v, w in bp:
+        score = [len(w & aw) for _av, aw in ap]
+        best = max(score)
+        if best == 0 or score.count(best) > 1:
+            continue
+        av = ap[score.index(best)][0]
+        # The value moved: the piece with its subject now holds another of the row's values, and
+        # its own value stands under another subject.
+        if av != v and av in bvals and v in avals:
+            return True
+    return False
+
+
 def row_changes(before, after):
     """[(label, before cell, after cell, start in after)] for each row whose label stands on both
     sides with another value in it (see the section note)."""
@@ -2723,6 +2772,7 @@ def row_changes(before, after):
             pairs = [(c, bv, adict[c]) for c, bv in bcols if c in adict]
         else:
             pairs = [("", " ; ".join(v for _c, v in bcols), " ; ".join(v for _c, v in acols))]
+        hit = False
         for col, bv, av in pairs:
             if _row_key(bv) == _row_key(av):
                 continue
@@ -2733,6 +2783,11 @@ def row_changes(before, after):
             # cell reworded in place, its values kept, is not.
             if held.get(col, {}).get(_row_key(av), set()) - {k} or _facts_differ(_cell_facts(bv), _cell_facts(av)):
                 out.append((label, bv, av, astart))
+                hit = True
+        if not hit:
+            # The same values, traded between their subjects in the row.
+            if _traded_in_row(bcols, acols, heads, _ah):
+                out.append((name, " ; ".join(v for _c, v in bcols), " ; ".join(v for _c, v in acols), astart))
     return out
 
 

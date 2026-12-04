@@ -144,7 +144,46 @@ def generated():
         (["Plan", "Price"], [["Us", "$15 per month"], ["Lumenboard", "$12 per month"], ["Notion", "$15 per month"]]),
         (["Feature", "Plan"], [["Audit logs", "Business"], ["SCIM", "Enterprise"], ["SSO", "Business"]]),
         (["Metric", "2025", "2026"], [["Revenue", "$3.1M", "$4.2M"], ["Customers", "310", "420"]]),
+        (["Role", "Q1", "Q2"], [["Backend Engineers", "3", "5"], ["Designers", "1", "2"]]),
+        (["Metric", "H1", "H2"], [["Signups", "4,200", "5,900"], ["Paid conversions", "380", "510"]]),
+        (["Metric", "March", "June"], [["NPS", "31", "38"], ["Churn", "2.1%", "1.7%"]]),
+        (["Metric", "Q1 2027", "Q1 2028"], [["Customers", "1,140", "1,522"], ["Activation", "41.6%", "43.2%"]]),
     ]
+
+
+def in_row_swaps(head, rows):
+    """[(row index, column, column)] of two value cells of one row, one number each, that differ:
+    the pairs a "- Item: X in Q1, Y in Q2" line can trade inside itself."""
+    out = []
+    for i, r in enumerate(rows):
+        if len(r) != len(head) or not re.search(r"[A-Za-z]", r[0]):
+            continue
+        cols = [c for c in range(1, len(head)) if re.search(r"[A-Za-z0-9]", head[c])
+                and len(F.number_occurrences(r[c])) == 1]
+        for x in range(len(cols)):
+            for y in range(x + 1, len(cols)):
+                a, b = cols[x], cols[y]
+                if F._row_key(r[a]) != F._row_key(r[b]):
+                    out.append((i, a, b))
+    return out
+
+
+def as_items(head, rows, swap=None):
+    """Each row as "- Label: v1 in H1, v2 in H2", with two of one row's values traded."""
+    out = []
+    for n, r in enumerate(rows):
+        vals = list(r[1:])
+        if swap and swap[0] == n:
+            _i, a, b = swap
+            vals[a - 1], vals[b - 1] = vals[b - 1], vals[a - 1]
+        out.append(f"- {r[0]}: " + ", ".join(f"{v} in {h}" for v, h in zip(vals, head[1:])) + "\n")
+    return "".join(out)
+
+
+def as_cells(head, rows, swap=None):
+    """The same pieces in one table cell per row: "| Churn | 2.1% in Q1, 1.7% in Q2 |"."""
+    lines = as_items(head, rows, swap).splitlines()
+    return render([head[0], "Value"], [[ln[2:].split(": ", 1)[0], ln.split(": ", 1)[1]] for ln in lines])
 
 
 def cased(rows, how):
@@ -208,6 +247,37 @@ class Invariants(unittest.TestCase):
                             _ok, rc, lines = F.verify(lb, la, floor=0)
                             self.assertEqual(rc, 1, lines)
                             self.assertNotEqual(F.added(la, F.Sources([lb])), [])
+
+    def test_two_values_traded_inside_one_row_are_lost(self):
+        """Two values of one row traded with each other are lost, inside one "- Item:" line, inside
+        one table cell, and when a table is turned into such a list; the same row said honestly in
+        each form passes."""
+        found = [(name, t) for name, text in self.texts.items() for t in tables(text)]
+        gen = [(f"generated {n}", t) for n, t in enumerate(generated(), 1)]
+        count = 0
+        for name, (head, rows) in found + gen:
+            rows = [r for r in rows if len(r) == len(head)]
+            keys = [F._row_key(r[0]) for r in rows]
+            if len(set(keys)) < len(keys):
+                continue
+            for sw in in_row_swaps(head, rows):
+                count += 1
+                for b, a in ((as_items(head, rows), as_items(head, rows, sw)),
+                             (as_cells(head, rows), as_cells(head, rows, sw)),
+                             (render(head, rows), as_items(head, rows, sw))):
+                    with self.subTest(text=name, before=b, after=a):
+                        _ok, rc, lines = F.verify(b, a, floor=0)
+                        self.assertEqual(rc, 1, lines)
+                        self.assertNotEqual(F.added(a, F.Sources([b])), [])
+        for name, (head, rows) in gen:
+            if not in_row_swaps(head, rows):
+                continue
+            for b, a in ((render(head, rows), as_items(head, rows)), (as_items(head, rows), as_cells(head, rows))):
+                with self.subTest(text=name, honest=a):
+                    ok, _rc, lines = F.verify(b, a, floor=0)
+                    self.assertTrue(ok, lines)
+                    self.assertEqual(F.added(a, F.Sources([b])), [])
+        self.assertGreaterEqual(count, 5)
 
 
 if __name__ == "__main__":
