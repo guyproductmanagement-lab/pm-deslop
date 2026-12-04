@@ -481,16 +481,20 @@ class FactParity(unittest.TestCase):
         self.assertFalse(any("number" in r for r in rows), rows)
 
     def test_known_false_alarms_clear_with_allow_drop(self):
-        """As the README says: a count reworded to lose its noun and a minus said as a noun are
-        reported as lost, and --allow-drop clears each; an ordinal word on the cut side and a swap
-        with no words of its own are not checked."""
+        """As the README says: a count reworded to lose its noun is reported as lost, and
+        --allow-drop clears it; an ordinal word on the cut side and a swap with no words of its own
+        are not checked. A noun its own clause still says ("all 40 of them" after "enterprise
+        teams") and a minus said as a noun ("a 2% drop") are kept."""
         for before, after, tok in (
-                ("Our 40 enterprise teams renewed.", "Our enterprise teams renewed, all 40 of them.", "40"),
-                ("The EU has 40 teams and the US has 12 teams.", "The US has 12 teams; the EU has 40.", "40"),
-                ("Churn was -2% this quarter.", "Churn saw a 2% drop this quarter.", "-2%")):
+                ("The EU has 40 teams and the US has 12 teams.", "The US has 12 teams; the EU has 40.", "40"),):
             with self.subTest(before=before):
                 self.assertFalse(lost(before, after)[0])
                 self.assertTrue(lost(before, after, allow_drop=(tok,))[0])
+        for before, after in (("Our 40 enterprise teams renewed.", "Our enterprise teams renewed, all 40 of them."),
+                              ("Churn was -2% this quarter.", "Churn saw a 2% drop this quarter."),
+                              ("Revenue was up 6% over Q2.", "Revenue saw 6% growth over Q2.")):
+            with self.subTest(before=before):
+                self.assertTrue(lost(before, after)[0], lost(before, after)[1])
         self.assertTrue(lost("We finished third in the bake-off. We have 3 regions.", "We have 3 regions.")[0])
         self.assertTrue(lost("Onboarding and review take 14 days and 3 days.",
                              "Onboarding and review take 3 days and 14 days.")[0])
@@ -833,7 +837,7 @@ class Rewrites2(unittest.TestCase):
         import deslop_config as C  # noqa: PLC0415
         import deslop_gate as G  # noqa: PLC0415
         cfg = C.load()
-        before, after = "Churn moved -2% in Q3.", "Churn saw a 2% drop in Q3."
+        before, after = "Churn moved -2% in Q3.", "Churn moved 2% in Q3."
         passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False)
         self.assertFalse(passed, out)
         passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False, allow_drop=("-2%",))

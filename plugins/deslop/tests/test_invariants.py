@@ -6,9 +6,11 @@ in test_regression.py, the examples, the READMEs, SKILL.md and the lint fixtures
 2. A way out: whatever verify or facts reports for a regression case, the exact token it prints,
    passed to --allow-drop, clears it, in verify, in facts and in check.
 3. Subject symmetry: a table row's first cell is the subject of every value in its row, whatever
-   its case or word count. Two values of one column traded between two rows are lost in verify
-   and new in facts, for the table as written, with its first cells in Title Case and in lower
-   case, and as a "- Item: value" list.
+   its case or word count. Any two values of one column traded between two rows, whatever their
+   shape or unit, are lost in verify and new in facts, for the table as written, with its first
+   cells in Title Case and in lower case, and as a "- Item: value" list. Besides the tables the
+   texts hold, generated ones trade values where a third row shares one, across a year, between
+   rows named by a last letter ("Variant A") and between cells of mixed units.
 """
 from __future__ import annotations
 
@@ -93,27 +95,56 @@ def render(head, rows):
                      ["| " + " | ".join(r) + " |" for r in rows]) + "\n"
 
 
+def _value(cell):
+    """A cell that states a value: a digit in it, or a short word cell ("Business", "Done")."""
+    return bool(re.search(r"\d", cell)) or (0 < len(cell.split()) <= 3 and "`" not in cell)
+
+
 def swaps(head, rows):
-    """[(before, after)]: two cells of one column, each holding a digit, traded between two rows
-    whose first cells differ and hold a letter."""
+    """[(before, after)]: two cells of one column traded between two rows whose labels (first
+    cells) differ, whatever the two values' shape or unit: "30 minutes" and "4 hours" too."""
     out = []
     width = len(head)
     rows = [r for r in rows if len(r) == width]
+    keys = [F._row_key(r[0]) for r in rows]
+    if len(set(keys)) < len(keys):
+        return []      # a label written twice names no one row
     for c in range(1, width):
         for i in range(len(rows)):
             for j in range(i + 1, len(rows)):
                 a, b = rows[i], rows[j]
-                if a[c] == b[c] or not (re.search(r"\d", a[c]) and re.search(r"\d", b[c])):
+                if F._row_key(a[c]) == F._row_key(b[c]) or not (_value(a[c]) and _value(b[c])):
                     continue
-                if a[0].lower() == b[0].lower() or not re.search(r"[A-Za-z]", a[0] + b[0]):
-                    continue
-                # Only a value trade: the two cells hold the same kind of value.
-                if re.sub(r"[\d.,]+", "#", a[c]) != re.sub(r"[\d.,]+", "#", b[c]):
+                if not re.search(r"[A-Za-z0-9]", a[0] + b[0]):
                     continue
                 new = [list(r) for r in rows]
                 new[i][c], new[j][c] = b[c], a[c]
                 out.append((rows, new, c, i, j))
     return out
+
+
+def generated():
+    """[(header, rows)] built to hold what word overlap misses: a value a third row shares, a
+    year change, labels that differ by a last letter, mixed units, codes and dates."""
+    return [
+        (["Initiative", "Target"], [["Guided setup", "Q1 2027"], ["Template gallery", "Q1 2027"],
+                                    ["Upgrade prompts", "Q2 2027"], ["Localized pricing", "Q2 2027"]]),
+        (["Initiative", "Target"], [["Audit Logs", "Q3 2027"], ["SSO", "Q3 2027"], ["Data Residency", "Q4 2027"]]),
+        (["Bet", "Half"], [["Self-Serve Checkout", "H2 FY27"], ["Partner Marketplace", "H1 FY28"]]),
+        (["Bet", "Target"], [["Audit Logs", "Q4 2026"], ["Data Residency", "Q1 2027"]]),
+        (["Bet", "Target"], [["Checkout", "Q3 FY27"], ["Marketplace", "Q1 FY28"], ["Billing", "Q3 FY27"]]),
+        (["Ticket", "Priority"], [["AUD-1", "P0"], ["AUD-2", "P0"], ["AUD-4", "P1"]]),
+        (["Action", "Due"], [["Rotate keys", "Jan 28"], ["Add alerts", "Jan 28"], ["Write runbook", "Feb 4"]]),
+        (["Variant", "Conversion"], [["Variant A", "3.1%"], ["Variant B", "2.4%"]]),
+        (["Team", "Hires"], [["Team A", "4"], ["Team B", "2"], ["Team C", "4"]]),
+        (["Cohort", "Retention"], [["Cohort A", "41%"], ["Cohort B", "36%"]]),
+        (["Severity", "First response"], [["Sev 1", "30 minutes"], ["Sev 2", "4 hours"], ["Sev 3", "1 day"]]),
+        (["Severity", "Response"], [["Critical", "30 min"], ["Major", "4 h"], ["Minor", "2 days"]]),
+        (["Plan", "History"], [["Free", "7 days"], ["Pro", "1 year"], ["Business", "7 days"]]),
+        (["Plan", "Price"], [["Us", "$15 per month"], ["Lumenboard", "$12 per month"], ["Notion", "$15 per month"]]),
+        (["Feature", "Plan"], [["Audit logs", "Business"], ["SCIM", "Enterprise"], ["SSO", "Business"]]),
+        (["Metric", "2025", "2026"], [["Revenue", "$3.1M", "$4.2M"], ["Customers", "310", "420"]]),
+    ]
 
 
 def cased(rows, how):
@@ -157,8 +188,10 @@ class Invariants(unittest.TestCase):
                 self.assertEqual(F.added(after, F.Sources([before]), allow=tuple(toks)), [])
 
     def test_a_row_is_the_subject_of_its_values(self):
-        for name, text in self.texts.items():
-            for head, rows in tables(text):
+        found = [(name, t) for name, text in self.texts.items() for t in tables(text)]
+        found += [(f"generated {n}", t) for n, t in enumerate(generated(), 1)]
+        for name, (head, rows) in found:
+            if True:
                 for how in (lambda s: s, str.title, str.lower):
                     rs = cased(rows, how)
                     for old, new, c, i, j in swaps(head, rs):
@@ -167,6 +200,8 @@ class Invariants(unittest.TestCase):
                             _ok, rc, lines = F.verify(b, a, floor=0)
                             self.assertEqual(rc, 1, lines)
                             self.assertNotEqual(F.added(a, F.Sources([b])), [])
+                        if not re.search(r"[A-Za-z]", old[i][0] + old[j][0]):
+                            continue   # a list item needs a word before its colon
                         lb = "".join(f"- {r[0]}: {r[c]}\n" for r in old)
                         la = "".join(f"- {r[0]}: {r[c]}\n" for r in new)
                         with self.subTest(text=name, after=la):
