@@ -71,6 +71,24 @@ _ORD = r"(?:st|nd|rd|th)?"
 URL = re.compile(r"https?://[^\s)\]\"'<>`]+")
 QUOTE = re.compile('"([^"\\n]{2,}?)"|\u201c([^\u201d\\n]{2,}?)\u201d')
 TICKET = re.compile(r"\b[A-Z]{2,5}-[0-9]{1,6}\b")
+def _once(fn):
+    """fn read once per text: a check reads the same before, after and source texts several
+    times. Only for functions whose callers never change what they get back."""
+    cache = {}
+
+    def wrapped(text):
+        got = cache.get(text)
+        if got is None:
+            got = fn(text)
+            if len(cache) >= 6:
+                cache.clear()
+            cache[text] = got
+        return got
+    wrapped.__doc__ = fn.__doc__
+    wrapped.__name__ = fn.__name__
+    return wrapped
+
+
 QUARTER = re.compile(r"\b(?:Q[1-4](?:\s?(?:FY)?'?\d{2,4})?|(?:FY|H[12])\s?'?\d{2,4})\b")
 D_ISO = re.compile(r"\b(\d{4})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?\b")
 D_SLASH = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])")
@@ -813,24 +831,39 @@ def _subject_toks(s, row=False):
 _LINE_LABEL = re.compile(r"[ \t]*(?:[-*+][ \t]+)?([A-Za-z][A-Za-z'’ \t-]*):[ \t]")
 
 
+_HEAD_MAP = [None, {}]     # (the text, {row line start: its table's header line}), built once per text
+
+
+def _header_map(text):
+    """{line start: header line} for every table row of text: the line above the "| --- |" rule
+    of the table the row sits in, read once for the whole text. A row more than 200 lines below
+    its rule, or in a table with no header line, maps to ""."""
+    if _HEAD_MAP[0] is text:
+        return _HEAD_MAP[1]
+    out = {}
+    if "|" in text:
+        lines = text.split("\n")
+        pos, rule, hdr = 0, None, ""
+        for r, line in enumerate(lines):
+            if rule is not None and r - rule <= 200:
+                out[pos] = hdr
+            if not line.lstrip().startswith("|"):
+                rule = None
+            elif _TABLE_RULE.match(line):
+                rule = r
+                prev = lines[r - 1] if r > 0 else ""
+                hdr = prev if r > 0 and prev.lstrip().startswith("|") else ""
+            pos += len(line) + 1
+    _HEAD_MAP[0], _HEAD_MAP[1] = text, out
+    return out
+
+
 def _column_header(text, line_start, col):
     """The header cell of column col of the table whose row starts at line_start: the line above
     the table's "| --- |" rule, or "" when the table has none."""
-    pos = line_start
-    for _ in range(200):
-        if pos <= 0:
-            return ""
-        prev = text.rfind("\n", 0, pos - 1) + 1
-        line = text[prev:pos - 1]
-        if not line.lstrip().startswith("|"):
-            return ""
-        if _TABLE_RULE.match(line):
-            hs = text.rfind("\n", 0, max(0, prev - 1)) + 1 if prev else 0
-            hdr = text[hs:prev - 1] if prev else ""
-            cells = hdr.split("|")
-            return cells[col] if hdr.lstrip().startswith("|") and col < len(cells) else ""
-        pos = prev
-    return ""
+    hdr = _header_map(text).get(line_start, "")
+    cells = hdr.split("|")
+    return cells[col] if hdr and col < len(cells) else ""
 
 
 # The rest of a number fact: what changes its meaning while its digits stay put.
@@ -1413,7 +1446,32 @@ def _row_label(text, start):
     return cells[1] if len(cells) >= 3 else ""
 
 
+_NUM_CACHE = {}
+
+
+def _num_copy(n):
+    c = object.__new__(Num)
+    for k in Num.__slots__:
+        setattr(c, k, getattr(n, k))
+    c.ctx = dict(n.ctx)
+    return c
+
+
 def number_occurrences(text, after=False):
+    """[Num] for each number fact of text, read once per text: one check reads the same text up
+    to six times (lost and moved values, swaps). Each call gets its own copies, since callers
+    add to a value's subject words."""
+    key = (text, bool(after))
+    got = _NUM_CACHE.get(key)
+    if got is None:
+        got = _number_occurrences(text, after)
+        if len(_NUM_CACHE) >= 4:
+            _NUM_CACHE.clear()
+        _NUM_CACHE[key] = got
+    return [_num_copy(n) for n in got]
+
+
+def _number_occurrences(text, after=False):
     """[Num] for every number in text: digits, number words ("twenty-five"), and "one" when it
     counts a noun. after: the side being searched, which also reads a unit word among the next
     few words ("three to five weeks") and ordinal words ("third"). A version ("version 6.4",
@@ -1851,6 +1909,8 @@ _SUBJECT_NUM = re.compile(r"(?i)\b(?:version|release|tier|phase|stage|level|wave
 
 def name_swaps(before, after, names):
     """[(b, q)] for each name of BEFORE traded with another name between two subjects."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     bn = _off_rows(name_occurrences(before, names), _shared_rows(before, after))
     if not bn:
         return []
@@ -2144,6 +2204,8 @@ def lost_numbers(before, after, swaps=True):
     """[(shown, bare)] for each number fact of BEFORE that no number of AFTER keeps, matched one to
     one, and for each one swapped with another between two subjects. A fact said n times that
     AFTER keeps fewer times is shown with how many went."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     bnums, anums = number_occurrences(before), number_occurrences(after, after=True)
     bclasses, aclasses = {}, {}
     for n in bnums:
@@ -2185,6 +2247,8 @@ def lost_numbers(before, after, swaps=True):
 def swap_keepers(before, after, names=frozenset()):
     """[(kind, a, b, q)]: each number, date or name a of AFTER that keeps a fact b of BEFORE which
     AFTER swapped with q (see _swaps). The added-fact check reads the sources as BEFORE."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     out = []
     rows = _shared_rows(before, after)
     bn, an = _off_rows(number_occurrences(before), rows), number_occurrences(after, after=True)
@@ -2208,6 +2272,8 @@ def lost_dates(before, after):
     """[(shown, raw)] for each date of BEFORE swapped with another between two subjects:
     "API freeze: May 4" and "Code freeze: May 18" with the two dates traded. A date gone or
     changed is caught by the date facts themselves."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     bd, ad = date_occurrences(before), date_occurrences(after)
     swapped = _swaps(_off_rows(bd, _shared_rows(before, after)), lambda b: ad, lambda b, a: date_ok(b.val, a.val),
                      lambda b, q: not date_ok(b.val, q.val))
@@ -2218,6 +2284,8 @@ def lost_dates(before, after):
 
 def lost_id_parts(before, after):
     """[(shown, raw)] for each id of BEFORE whose place in a "from X to Y" span AFTER turned."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     return _mark_changes(id_occurrences(before), id_occurrences(after), lambda b, a: a.val == b.val)
 
 
@@ -2363,6 +2431,7 @@ _PAST_VERB = {"left", "went", "came", "got", "made", "took", "saw", "ran", "met"
               "runs", "ships", "leaves", "reached", "reaches", "needs", "needed"}
 
 
+@_once
 def _scan(text):
     """(polarity, subject negations). Polarity: [(line_no, stem, word, negated)] for each content
     word. A negator ("not", "never", "fails to") negates the first content word after it in the
@@ -2558,6 +2627,8 @@ def _cell_flips(before, after):
     """[(stem, start in after, message, kind)] for each row and column both sides hold whose cell
     turned from no to yes or back: "| SCIM | No |" now "| SCIM | Yes |", or "| Us | 3 users |"
     under "Free tier" now "| Us | none |". A cell with a value says yes against a "No"."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     if "|" not in before and ":" not in before:
         return []
     br = labelled_rows(before)
@@ -2589,8 +2660,22 @@ def _cell_flips(before, after):
     return out
 
 
+_POL_CACHE = {}
+
+
 def _clause_pol(text):
-    """[(line_no, {stem: negated}, {stem: word})] for each clause of text, as _scan reads it."""
+    """[(line_no, {stem: negated}, {stem: word})] for each clause of text, as _scan reads it.
+    Read once per text; callers only read it."""
+    got = _POL_CACHE.get(text)
+    if got is None:
+        got = _clause_pol_read(text)
+        if len(_POL_CACHE) >= 4:
+            _POL_CACHE.clear()
+        _POL_CACHE[text] = got
+    return got
+
+
+def _clause_pol_read(text):
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for clause in _CLAUSE.split(line):
@@ -2611,6 +2696,8 @@ def _negation_trades(before, after):
     Team, audit logs are included" turned into "SSO is included, audit logs are not". Each clause
     is told apart by its own words (those no other clause with that word holds); a clause of the
     other text that holds the own words of two of them says nothing."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     cb, ca = _clause_pol(before), _clause_pol(after)
     out, done = [], set()
     stems = {st for _n, pol, _w in cb for st in pol}
@@ -2661,6 +2748,12 @@ def _no_longer_ok(before, after):
 
 
 def negation_flips(before, after, kinds=False):
+    if before == after:
+        return []
+    return _negation_flips(before, after, kinds)
+
+
+def _negation_flips(before, after, kinds=False):
     """[(stem, "not support -> support (...)"), ...]: a word negated in BEFORE that AFTER states
     instead, or the other way round. A word cut altogether is not a flip; the other facts catch
     that. kinds: each tuple also says "dropped" or "added"."""
@@ -2825,7 +2918,8 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # A capitalised word the linter tells you to cut ("Furthermore,", "Studies show") is not a
     # name, so cutting it as advised is not a lost fact.
     import deslop_lint as L  # noqa: PLC0415
-    fb = fact_set(before, known, L.cut_word_starts(before))
+    # The same text on both sides keeps every fact in its place: nothing to read.
+    fb = {} if before == after else fact_set(before, known, L.cut_word_starts(before))
     # Numbers are read with what they count and matched one to one: "40 teams" and "40 seats"
     # are two facts, and one does not keep the other.
     # A percent is a number with its percent sign, read there too ("25%" and "twenty-five percent").
@@ -3000,6 +3094,7 @@ def _cells(line):
     return [c.strip() for c in t.split("|")]
 
 
+@_once
 def labelled_rows(text):
     """{label key: (label as written, [(column key, cell)], start, heads)} for every table row and
     every "- Item: value" line of text. The column key is the header, folded, or "#n" for a table
@@ -3184,6 +3279,8 @@ def _same_cell(bv, av):
 def row_changes(before, after):
     """[(label, before cell, after cell, start in after)] for each row whose label stands on both
     sides with another value in it (see the section note)."""
+    if before == after:
+        return []     # the same text holds every fact in its place
     if "|" not in before and ":" not in before:
         return []
     br = labelled_rows(before)
@@ -3730,6 +3827,8 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     new = []
     mv = moved if moved is not None else []
     rewrite = year_forms(rewrite)
+    if rewrite == srcs.raw:
+        return new     # the sources' own text, whole: every fact is theirs, in its place
     for (no, kind, item, key, line, unit) in extract(rewrite, names):
         if kind == "date" and isinstance(key, list):
             ok = date_ok(key, srcs.dates) or srcs.has_text(item)

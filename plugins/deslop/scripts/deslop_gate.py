@@ -159,6 +159,7 @@ def write_receipt(text, store=None, keep_days=None, **fields):
            **{a: b for a, b in fields.items() if b not in (None, "")}, "lines": line_keys(text, store)}
     p = d / f"{k}.json"
     p.write_text(json.dumps(row, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    _index_put(store, k, row, p)
     if keep_days:
         prune_receipts(store, keep_days)
     return p
@@ -167,15 +168,118 @@ def write_receipt(text, store=None, keep_days=None, **fields):
 def prune_receipts(store=None, keep_days=30):
     """Remove receipts older than keep_days. Returns how many went."""
     cutoff = dt.datetime.now().timestamp() - float(keep_days) * 86400
-    n = 0
+    gone = []
     for f in receipt_dir(store).glob("*.json"):
         try:
             if f.stat().st_mtime < cutoff:
                 f.unlink()
-                n += 1
+                gone.append(f.stem)
         except OSError:
             continue
-    return n
+    if gone:
+        idx = _index_load(store)
+        if idx is not None:
+            for k in gone:
+                _index_drop(idx, k)
+            _index_save(store, idx)
+    return len(gone)
+
+
+# --------------------------------------------------------------------------- receipt index
+# <store>/receipts/index: which receipts hold each line hash, with each receipt's checks and age,
+# kept in step on every write, prune and migration. A text that is a run of a checked text's lines
+# then needs only the receipts holding its first line read, not up to RECEIPTS_SCANNED of them.
+# It holds hashes only, as the receipts do. When it is missing, unreadable or names other files
+# than the folder holds (another version wrote a receipt, or one was copied in by hand), has_receipt
+# scans the folder as before and writes the index again.
+INDEX_NAME = "index"
+
+
+def _index_path(store=None):
+    return receipt_dir(store) / INDEX_NAME
+
+
+def _index_load(store=None):
+    try:
+        idx = json.loads(_index_path(store).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(idx, dict) or idx.get("v") != RECEIPT_VERSION or not isinstance(idx.get("r"), dict) \
+            or not isinstance(idx.get("l"), dict):
+        return None
+    return idx
+
+
+def _index_save(store, idx):
+    p = _index_path(store)
+    tmp = p.with_name(f"{INDEX_NAME}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(idx, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+def _index_drop(idx, k):
+    old = idx["r"].pop(k, None)
+    for lk in (old or {}).get("lines") or ():
+        ks = idx["l"].get(lk)
+        if ks and k in ks:
+            ks.remove(k)
+            if not ks:
+                del idx["l"][lk]
+
+
+def _index_add(idx, k, row, mtime):
+    _index_drop(idx, k)
+    lines = row.get("lines") if isinstance(row, dict) and isinstance(row.get("lines"), list) else []
+    ok = isinstance(row, dict) and row.get("v") == RECEIPT_VERSION
+    idx["r"][k] = {"t": mtime, "ok": ok, "checks": (row.get("checks") if ok else None), "lines": sorted(set(lines))}
+    for lk in set(lines):
+        idx["l"].setdefault(lk, []).append(k)
+
+
+def _index_build(store=None):
+    """The index of every receipt in the folder, or None while one still holds its text (the
+    scan moves it to hashes first)."""
+    idx = {"v": RECEIPT_VERSION, "r": {}, "l": {}}
+    d = receipt_dir(store)
+    if not d.is_dir():
+        return idx
+    for f in d.glob("*.json"):
+        try:
+            row = json.loads(f.read_text(encoding="utf-8"))
+            mtime = f.stat().st_mtime
+        except (OSError, ValueError):
+            row, mtime = None, 0.0
+        if isinstance(row, dict) and isinstance(row.get("text"), str):
+            return None
+        _index_add(idx, f.stem, row, mtime)
+    return idx
+
+
+def _index_put(store, k, row, p):
+    idx = _index_load(store)
+    if idx is None:
+        idx = _index_build(store)
+        if idx is None:
+            return
+    try:
+        mtime = p.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    _index_add(idx, k, row, mtime)
+    _index_save(store, idx)
+
+
+def _listed(store=None):
+    try:
+        return {n[:-5] for n in os.listdir(receipt_dir(store)) if n.endswith(".json")}
+    except OSError:
+        return set()
 
 
 def _receipts(store=None):
@@ -201,6 +305,11 @@ def _migrate(f, row, store):
         os.utime(dst, (mtime, mtime))
         if dst != f:
             f.unlink()
+        idx = _index_load(store)
+        if idx is not None:
+            _index_drop(idx, f.stem)
+            _index_add(idx, dst.stem, new, mtime)
+            _index_save(store, idx)
     except OSError:
         pass
     return new
@@ -239,11 +348,30 @@ def has_receipt(text, store=None, need=()):
     mine = line_keys(text, store)
     if not mine:
         return False
+    idx = _index_load(store)
+    if idx is not None and set(idx["r"]) == _listed(store):
+        # The same receipts the scan reads (the newest RECEIPTS_SCANNED), but only those that
+        # hold this text's first line, newest first.
+        newest = sorted(idx["r"], key=lambda k: idx["r"][k].get("t") or 0, reverse=True)[:RECEIPTS_SCANNED]
+        holds = set(idx["l"].get(mine[0]) or ())
+        cands = [k for k in newest if k in holds]
+        d = receipt_dir(store)
+        for k in cands:
+            row = _read_receipt(d / f"{k}.json", store)
+            if enough(row) and isinstance(row.get("lines"), list) and _run_of(mine, row["lines"]):
+                return True
+        return False
+    found = False
     for f in _receipts(store):
         row = _read_receipt(f, store)
         if enough(row) and isinstance(row.get("lines"), list) and _run_of(mine, row["lines"]):
-            return True
-    return False
+            found = True
+            break
+    if receipt_dir(store).is_dir():
+        built = _index_build(store)
+        if built is not None:
+            _index_save(store, built)
+    return found
 
 
 def need_checks(cfg):
