@@ -297,8 +297,9 @@ def cmd_facts(argv):
         print(f"deslop facts: {e}\nusage: deslop.py facts REWRITE SOURCE... [--names A,B] [--allow-drop TOKEN]", file=sys.stderr)
         return 3
     names = F.known_names(cfg["known_names"] + extra.split(","))
-    new = F.added(text, F.Sources(texts), names, tuple(allow))
-    print("\n".join(F.added_report(new, argv[0], len(texts))))
+    srcs = F.Sources(texts)
+    new = F.added(text, srcs, names, tuple(allow))
+    print("\n".join(F.added_report(new, argv[0], len(texts), srcs)))
     return 1 if new else 0
 
 

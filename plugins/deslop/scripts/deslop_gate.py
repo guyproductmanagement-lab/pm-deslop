@@ -298,8 +298,9 @@ def run_check(text, cfg, label="<text>", before=None, sources=(), floor=None, al
         ok = ok and vok
     if before is not None or sources:
         texts = ([before] if before is not None else []) + list(sources)
-        new = F.added(text, F.Sources(texts), known, tuple(allow_drop))
-        out += ["facts: " + x for x in F.added_report(new, label, len(texts))]
+        srcs = F.Sources(texts)
+        new = F.added(text, srcs, known, tuple(allow_drop))
+        out += ["facts: " + x for x in F.added_report(new, label, len(texts), srcs)]
         ok = ok and not new
     rp = None
     if ok and write:
