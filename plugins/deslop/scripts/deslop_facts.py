@@ -1461,43 +1461,7 @@ def _number_occurrences(text, after=False):
     extras = _blanked_facts(text)
     orig = text
     text = _fact_spans_blanked(text)
-    found = []
-
-    def add(start, end, val, cur, unit, pct, ord_, bare, sign=""):
-        found.append((start, end, val, cur, unit, pct, ord_, bare, sign))
-
-    for m in VNUMBER.finditer(text):
-        suf = m.group("suf")
-        ord_ = bool(suf and suf.lower() in ORDINAL)
-        add(m.start(), _num_end(m), _vvalue(m), cur_of(m), strong_unit(m), bool(m.group("pct")), ord_,
-            text[m.start():_num_end(m)].strip(), m.group("sign"))
-    for m in _V_GLUED.finditer(text):
-        core = m.group(1)
-        val = num_value(core) if re.fullmatch(NUM_CORE, core) else core
-        add(m.start(1), m.end(), val, "", None, False, False, m.group(0))
-    for m in WORD_NUM.finditer(text):
-        nxt = re.match(r"[ \t]+([A-Za-z]+)", text[m.end():m.end() + 40])
-        word = nxt.group(1).lower() if nxt else ""
-        # "twenty-five percent" is 25%, as "25 percent" is.
-        pc = re.match(r"[ \t]*(?:%|percent\b|per[ \t]cent\b)", text[m.end():m.end() + 12], re.I)
-        end = m.end() + (pc.end() if pc else 0)
-        add(m.start(), end, str(word_value(m.group(1))), CUR_WORD.get(word, ""),
-            None if pc else UNIT_CANON.get(word), bool(pc), False, text[m.start():end])
-    for m in ONE.finditer(text):
-        prev = _WORDS.findall(text[max(0, m.start() - 20):m.start()])
-        if prev and prev[-1].lower() in _ONE_NOT:
-            continue
-        if _ONE_OF.match(text, m.end()):
-            continue    # "one of our identity servers" is "an identity server": no count
-        if not _head_words(text, m.end()):
-            continue
-        add(m.start(), m.end(), "1", "", None, False, False, m.group(0))
-    for m in FREQ_WORD.finditer(text):
-        add(m.start(), m.end(), _freq_value(m), "", "x", False, False, m.group(0))
-    if after:
-        for m in ORDINAL_WORD.finditer(text):
-            add(m.start(), m.end(), str(ORDINAL_WORDS[m.group(1).lower()]), "", None, False, True, m.group(0))
-
+    found = _number_spans(text, after)
     clauses = _Clauses(text, [f[0] for f in found], extras=extras)
     out = []
     for start, end, val, cur, unit, pct, ord_, bare, sign in sorted(found, key=lambda f: f[0]):
@@ -1618,6 +1582,56 @@ def _number_occurrences(text, after=False):
             per = {_PERIOD_ADV[w] for w in label_text.lower().split() if w in _PERIOD_ADV}
             if per:
                 out[-1].rate = frozenset(per)
+    _drop_companions(out, clauses)
+    _long_sentence_ctx(text, out)
+    return out
+
+
+def _number_spans(text, after):
+    """[(start, end, value, currency, unit, percent, ordinal, shown, sign)] for each number of text:
+    digits, a version, a number word, "one", a frequency word and, on the after side, an
+    ordinal word."""
+    found = []
+
+    def add(start, end, val, cur, unit, pct, ord_, bare, sign=""):
+        found.append((start, end, val, cur, unit, pct, ord_, bare, sign))
+
+    for m in VNUMBER.finditer(text):
+        suf = m.group("suf")
+        ord_ = bool(suf and suf.lower() in ORDINAL)
+        add(m.start(), _num_end(m), _vvalue(m), cur_of(m), strong_unit(m), bool(m.group("pct")), ord_,
+            text[m.start():_num_end(m)].strip(), m.group("sign"))
+    for m in _V_GLUED.finditer(text):
+        core = m.group(1)
+        val = num_value(core) if re.fullmatch(NUM_CORE, core) else core
+        add(m.start(1), m.end(), val, "", None, False, False, m.group(0))
+    for m in WORD_NUM.finditer(text):
+        nxt = re.match(r"[ \t]+([A-Za-z]+)", text[m.end():m.end() + 40])
+        word = nxt.group(1).lower() if nxt else ""
+        # "twenty-five percent" is 25%, as "25 percent" is.
+        pc = re.match(r"[ \t]*(?:%|percent\b|per[ \t]cent\b)", text[m.end():m.end() + 12], re.I)
+        end = m.end() + (pc.end() if pc else 0)
+        add(m.start(), end, str(word_value(m.group(1))), CUR_WORD.get(word, ""),
+            None if pc else UNIT_CANON.get(word), bool(pc), False, text[m.start():end])
+    for m in ONE.finditer(text):
+        prev = _WORDS.findall(text[max(0, m.start() - 20):m.start()])
+        if prev and prev[-1].lower() in _ONE_NOT:
+            continue
+        if _ONE_OF.match(text, m.end()):
+            continue    # "one of our identity servers" is "an identity server": no count
+        if not _head_words(text, m.end()):
+            continue
+        add(m.start(), m.end(), "1", "", None, False, False, m.group(0))
+    for m in FREQ_WORD.finditer(text):
+        add(m.start(), m.end(), _freq_value(m), "", "x", False, False, m.group(0))
+    if after:
+        for m in ORDINAL_WORD.finditer(text):
+            add(m.start(), m.end(), str(ORDINAL_WORDS[m.group(1).lower()]), "", None, False, True, m.group(0))
+    return found
+
+
+
+def _drop_companions(out, clauses):
     # A value's companion of its own kind in its clause is no subject: in "Activation: from 61% to
     # 58%" the 58% moves with the 61% when the row is traded, so it cannot tell the rows apart. A
     # year or a named number ("Tier 2", "Q1 2026") still can.
@@ -1638,8 +1652,7 @@ def _number_occurrences(text, after=False):
             drop -= {ctx_key(w) for w in _CTX_TOK.findall(n.bare) if _has_digit(w)}
         if drop:
             n.ctx = {k: w for k, w in n.ctx.items() if k not in drop}
-    _long_sentence_ctx(text, out)
-    return out
+
 
 
 _number_occurrences_once = _once(_number_occurrences)
@@ -3431,7 +3444,6 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
              for v, raw in lost_full.items() if "(swapped with" in v or raw not in gate_raw]
     longest = max((len(n.split()) for n in fb.get("name", ())), default=1)
     idx = AfterIndex(_norm(after), longest)
-    lost_total = 0
     need = {}
     found = negation_flips(before, after, kinds=True, need=need)
     flips = {msg: stem for stem, msg, _k in found}
@@ -3471,6 +3483,16 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # A row whose label stands on both sides with another value in it.
     moved += [("row", f"{label}: {bv} (now {av})", after.count(chr(10), 0, at) + 1)
               for label, bv, av, at in row_changes(before, after)]
+    return _verdict(lines, lost_by, flips, need, added_neg, lost_nums, swapped_dates, moved, after,
+                    allow_drop, used, dropped, cut, floor, grew)
+
+
+def _verdict(lines, lost_by, flips, need, added_neg, lost_nums, swapped_dates, moved, after,
+             allow_drop, used, dropped, cut, floor, grew):
+    """verify's (ok, rc, lines) from what it found lost, added and moved: each fact waived by
+    --allow-drop is listed as dropped on purpose, the rest refuse with the flag that clears
+    them; then the cut floor."""
+    lost_total = 0
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -3548,6 +3570,7 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
         return False, 2, lines
     lines.append(f"PASSED: {cut:.1f}% out, {kept_note}.")
     return True, 0, lines
+
 
 # --------------------------------------------------------------------------- rows: a label holds its values
 # A table row or a "- Item: value" line is read by its structure, not by word overlap: when its
@@ -4387,6 +4410,21 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     rewrite = year_forms(rewrite)
     if rewrite == srcs.raw:
         return new     # the sources' own text, whole: every fact is theirs, in its place
+    new += _added_values(rewrite, srcs, names, allow, mv)
+    lines = rewrite.splitlines()
+    _added_places(rewrite, srcs, names, lines, new, mv)
+    _added_negations(rewrite, srcs, lines, allow, new)
+    if allow:
+        # Every report has a way out: the token as printed, passed to --allow-drop, clears it.
+        new = [x for x in new if _allowed(x[2], allow) is None and not _number_waived(x[2], allow)
+               and not (x[1] == "row" and any(_norm(t).strip() and _norm(t).strip() in _norm(x[2]) for t in allow))]
+    return new
+
+
+def _added_values(rewrite, srcs, names, allow, mv):
+    """The added() rows for each number, date, name, quote, id, link or version of the rewrite
+    that no source holds; a value a source holds in another place goes to mv."""
+    new = []
     for (no, kind, item, key, line, unit) in extract(rewrite, names):
         if kind == "date" and isinstance(key, list):
             ok = date_ok(key, srcs.dates) or srcs.has_text(item)
@@ -4430,7 +4468,13 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
             ok = True
         if not ok:
             new.append((no, kind, item, line))
-    lines = rewrite.splitlines()
+    return new
+
+
+
+def _added_places(rewrite, srcs, names, lines, new, mv):
+    """Bounds, span ends and versions no source gives a value (to new), and values, dates and
+    rows the sources say of another subject (to mv)."""
     # A date or id the sources hold, with a bound or span end none of them gives it: "until
     # March 3" turned into "from March 3", "before March 3" where a source says "on March 3".
     for kind, occ, same in (("date", date_occurrences, lambda r, o: date_ok(r.val, o.val)),
@@ -4471,6 +4515,12 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     for label, bv, av, at in row_changes(srcs.raw, rewrite):
         no = rewrite.count("\n", 0, at) + 1
         mv.append((no, "row", f"{label}: {av} (a source says {bv})", lines[no - 1] if no <= len(lines) else ""))
+
+
+
+def _added_negations(rewrite, srcs, lines, allow, new):
+    """The added() rows for each negation the rewrite turned against its sources: yes/no cells
+    and answers, negated claims, subject negations and word flips, one flag each."""
     seen = set()
     raw_rewrite, rewrite = rewrite, _pol_text(rewrite)
     # The negated claims of this pair, by key: what negation_waived and _neg_token read.
@@ -4542,11 +4592,7 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
         if not need[stem] & (seen | answered) and not negation_waived(stem, allow, need):
             _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem, need)
             seen.add(stem)
-    if allow:
-        # Every report has a way out: the token as printed, passed to --allow-drop, clears it.
-        new = [x for x in new if _allowed(x[2], allow) is None and not _number_waived(x[2], allow)
-               and not (x[1] == "row" and any(_norm(t).strip() and _norm(t).strip() in _norm(x[2]) for t in allow))]
-    return new
+
 
 
 def _subject_word(own, raw, pos):
