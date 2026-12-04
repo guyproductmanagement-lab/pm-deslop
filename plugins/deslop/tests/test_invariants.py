@@ -113,6 +113,17 @@ def _value(cell):
     return bool(re.search(r"\d", cell)) or (0 < len(cell.split()) <= 3 and "`" not in cell)
 
 
+_NEGATOR = re.compile(r"(?i)\b(?:no|not|never|without)\b")
+
+
+def _negated_pair(a, b):
+    """Two cells where one says the other with a negation: "API access" and "no API access". Traded
+    between rows, that is a negation moved to another subject, which the gate refuses."""
+    if bool(_NEGATOR.search(a)) == bool(_NEGATOR.search(b)):
+        return False
+    return F._row_key(_NEGATOR.sub(" ", a)) == F._row_key(_NEGATOR.sub(" ", b))
+
+
 def swaps(head, rows):
     """[(before, after)]: two cells of one column traded between two rows whose labels (first
     cells) differ, whatever the two values' shape or unit: "30 minutes" and "4 hours" too."""
@@ -239,6 +250,28 @@ class Invariants(unittest.TestCase):
                 self.assertNotEqual(rc, 1, lines)
                 self.assertEqual(F.added(after, F.Sources([before]), allow=tuple(toks)), [])
 
+    def test_every_refusal_prints_the_flag_that_clears_it(self):
+        """check prints the way out itself: for every fact it refuses on (a lost or invented
+        number, name, date, id, quote or negation), an --allow-drop flag, and passing every flag
+        it printed clears the refusal, with --before and with --source alone."""
+        flag = re.compile(r"""--allow-drop (?:"([^"]*)"|'([^']*)')""")
+        gate = ("verify: LOST", "verify: ADDED", "facts: NEW")
+        n = 0
+        for group, name, kind, before, after in R.CASES:
+            if kind in ("W", "H", "gap", "src-W", "src-H"):
+                continue
+            kw = {"sources": (before,)} if kind.startswith("src-") else {"before": before}
+            _p, out, _rp = self.G.run_check(after, self.cfg, floor=0, write=False, **kw)
+            if not any(x.startswith(gate) for x in out):
+                continue
+            n += 1
+            toks = tuple(dict.fromkeys(a or b for line in out for a, b in flag.findall(line)))
+            with self.subTest(group=group, case=name):
+                self.assertTrue(toks, out)
+                _p, out2, _rp = self.G.run_check(after, self.cfg, floor=0, write=False, allow_drop=toks, **kw)
+                self.assertFalse([x for x in out2 if x.startswith(gate)], out2)
+        self.assertGreater(n, 300)
+
     def test_a_row_is_the_subject_of_its_values(self):
         found = [(name, t) for name, text in self.texts.items() for t in tables(text)]
         found += [(f"generated {n}", t) for n, t in enumerate(generated(), 1)]
@@ -251,7 +284,8 @@ class Invariants(unittest.TestCase):
                         if F._same_cell(old[i][c], old[j][c]):
                             continue   # "No" and "Not included" traded: one value, nothing moved
                         if (F._yes_no(old[i][c]) is None) != (F._yes_no(old[j][c]) is None) or \
-                                (F._yes_no(old[i][c]) not in (None, F._yes_no(old[j][c]))):
+                                (F._yes_no(old[i][c]) not in (None, F._yes_no(old[j][c]))) or \
+                                _negated_pair(old[i][c], old[j][c]):
                             # A "No" or "none" cell traded with a value says the row has not got
                             # what it had: a flipped yes/no cell, which the gate refuses.
                             with self.subTest(text=name, flipped=a):

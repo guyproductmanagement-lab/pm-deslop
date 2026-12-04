@@ -555,6 +555,127 @@ class ShellFilter(T.TempDir, unittest.TestCase):
                         {"tool_name": "mcp__db__query", "tool_input": {"sql": UNCHECKED}}):
             self.assertFalse(self.run_sh(payload))
 
+    def test_escaped_odd_and_oversized_payloads_go_to_python(self):
+        """A clipboard command or send tool spelled with a \\u escape or look-alike letters, and a
+        payload past the 16 MiB the shell reads, reach the Python gate, which denies them."""
+        body = UNCHECKED.strip()
+        for raw in ('{"tool_name": "Bash", "tool_input": {"command": "echo \\"%s\\" | cl\\u0069p"}}' % body,
+                    '{"tool_name": "mcp__x__s\\u0065nd", "tool_input": {"text": "%s"}}' % body,
+                    json.dumps({"tool_name": "Bash", "tool_input": {"command": f'echo "{body}" | clıp'}},
+                               ensure_ascii=False),
+                    json.dumps({"tool_name": "Bash", "tool_input": {"command": f'echo "{body}" | xſel -b'}},
+                               ensure_ascii=False)):
+            with self.subTest(raw=raw[-40:]):
+                payload = json.loads(raw)
+                payload["cwd"] = str(self.tmp)
+                cfg = C.load(str(self.store))
+                cfg["gate"] = True
+                py = G.hook_pre(payload, cfg)
+                if py and py["hookSpecificOutput"]["permissionDecision"] == "deny":
+                    self.assertTrue(self.run_sh(None, raw=raw), raw)
+        big = json.dumps({"tool_name": "Bash", "tool_input": {
+            "command": "echo \"" + (body + " ") * (17 * 2 ** 20 // (len(body) + 1)) + "\" | clip"}})
+        self.assertGreater(len(big), 2 ** 24)
+        self.assertTrue(self.run_sh(None, raw=big))
+
+
+class SameDecision(T.TempDir, unittest.TestCase):
+    """run.sh exits before Python when the gate and lint_hook are off. It must read them as the
+    Python hook does: the same store (USERPROFILE before HOME on Windows), the same config file and
+    every spelling of a value. Each config, option value and home layout below is run through
+    run.sh and through the Python hook alone, and the two must give the same answer."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bash = shutil.which("bash")
+
+    def setUp(self):
+        if not self.bash:
+            self.skipTest("bash not on PATH")
+        super().setUp()
+
+    def env(self, home, other, opts):
+        env = {k: v for k, v in T.ENV.items()
+               if not k.startswith("CLAUDE_PLUGIN_OPTION_") and k not in ("DESLOP_HOME", "DESLOP_CONFIG")}
+        env.update(CLAUDE_PLUGIN_ROOT=str(T.PLUGIN), USERPROFILE=str(home), HOME=str(other))
+        env.update(opts)
+        return env
+
+    def both(self, event, payload, env):
+        raw = json.dumps(payload)
+        sh = subprocess.run([self.bash, str(T.PLUGIN / "hooks" / "run.sh"), event], input=raw,
+                            capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+        py = subprocess.run([sys.executable, "-I", "-S", T.CLI, "hook", event], input=raw,
+                            capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+        return sh.stdout.strip(), py.stdout.strip()
+
+    def test_run_sh_and_python_agree_on_every_spelling_and_home(self):
+        values = ['true', '"true"', '"TRUE "', '1', '"1"', '"yes"', '"on"', '"On"', 'false', '"false"', '0',
+                  'null', '"no"', '""', '[true]']
+        configs = [f'{{"{key}": {v}}}' for key in ("gate", "lint_hook") for v in values]
+        configs += ['{"\\u0067ate": true}', '{"gate": false, "gate": true}', '{"gate" :\n  true}',
+                    '{"x": {"gate": true}}', '{"gate": false}', 'not json', '']
+        opts = [{}, {"CLAUDE_PLUGIN_OPTION_GATE": "True"}, {"CLAUDE_PLUGIN_OPTION_GATE": " yes "},
+                {"CLAUDE_PLUGIN_OPTION_GATE": "0"}, {"CLAUDE_PLUGIN_OPTION_GATE": "false"},
+                {"CLAUDE_PLUGIN_OPTION_LINT_HOOK": "ON"}]
+        note = self.write("drafts/a.md", SLOPPY)
+        calls = [("pre", {"tool_name": "mcp__chat__send_message", "cwd": str(self.tmp),
+                          "tool_input": {"channel": "C1", "text": UNCHECKED}}),
+                 ("post", {"tool_name": "Write", "cwd": str(self.tmp), "session_id": "s1",
+                           "tool_input": {"file_path": note}})]
+        few = ['{"gate": true}', '{"lint_hook": "yes"}', '{"gate": false}']
+        on = n = 0
+        for where in ("profile", "home", "env file"):
+            for cfg in configs if where == "profile" else few:
+                for opt in opts if cfg in ("", '{"gate": false}', '{"gate": true}') else [{}]:
+                    n += 1
+                    run = self.tmp / f"r{n}"
+                    profile, home = run / "profile", run / "home"
+                    target = {"profile": profile / ".deslop", "home": home / ".deslop", "env file": run}[where]
+                    target.mkdir(parents=True, exist_ok=True)
+                    (target / "config.json").write_text(cfg, encoding="utf-8")
+                    o = dict(opt)
+                    if where == "env file":
+                        o["DESLOP_CONFIG"] = str(target / "config.json")
+                    env = self.env(profile, home, o)
+                    for event, payload in calls:
+                        with self.subTest(where=where, cfg=cfg, opt=opt, event=event):
+                            sh, py = self.both(event, payload, env)
+                            self.assertEqual(sh, py)
+                            on += bool(py)
+        self.assertGreater(on, 20)
+
+    def test_python_path_kept_in_the_store_runs_only_a_python(self):
+        """On Windows without python on PATH, the py launcher's pick is kept in <store>/python-path.
+        A kept path that names anything but a Python executable is not run."""
+        import os  # noqa: PLC0415
+        bash_dir = pathlib.Path(self.bash).parent
+        if any(p.name.lower().startswith("python") for p in bash_dir.iterdir()):
+            self.skipTest("a python sits next to bash")
+        fake = self.tmp / "bin"
+        fake.mkdir()
+        real = pathlib.Path(sys.executable).as_posix()
+        (fake / "py").write_text(f'#!/bin/bash\n[ "$1" = -3 ] && shift\nexec "{real}" "$@"\n', encoding="utf-8")
+        os.chmod(fake / "py", 0o755)
+        marker = self.tmp / "ran"
+        evil = self.tmp / "evil.sh"
+        evil.write_text(f'#!/bin/bash\necho ran > "{marker.as_posix()}"\n', encoding="utf-8")
+        os.chmod(evil, 0o755)
+        self.store.mkdir(parents=True)
+        cache = self.store / "python-path"
+        cache.write_text(str(evil) + "\n", encoding="utf-8")
+        env = {k: v for k, v in T.ENV.items() if not k.startswith("CLAUDE_PLUGIN_OPTION_")}
+        env.update(CLAUDE_PLUGIN_ROOT=str(T.PLUGIN), DESLOP_HOME=str(self.store), CLAUDE_PLUGIN_OPTION_GATE="true",
+                   PATH=os.pathsep.join([str(fake), str(bash_dir)]))
+        raw = json.dumps({"tool_name": "mcp__chat__send_message", "cwd": str(self.tmp),
+                          "tool_input": {"text": UNCHECKED}})
+        r = subprocess.run([self.bash, str(T.PLUGIN / "hooks" / "run.sh"), "pre"], input=raw,
+                           capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+        self.assertFalse(marker.exists(), r.stderr)
+        self.assertIn('"deny"', r.stdout, r.stderr)
+        kept = cache.read_text(encoding="utf-8").strip()
+        self.assertRegex(pathlib.Path(kept.replace("\\", "/")).name.lower(), r"^python(3(\.\d+)?)?(\.exe)?$")
+
 
 class ReceiptIndex(T.TempDir, unittest.TestCase):
     """The receipt index answers as the folder scan does, and the scan takes over when the index

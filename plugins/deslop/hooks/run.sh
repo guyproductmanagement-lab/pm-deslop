@@ -6,26 +6,68 @@
 # session: once a session, tell Claude and the user that a major rule waits for a retire or keep.
 #          Always on; it starts Python only when <store>/proposals.json exists.
 # Both options are off by default. Each is on when its plugin option is true or config.json sets
-# it to true. When neither is on, this exits before starting Python, whether or not Claude Code
-# passes the options, so an idle install costs nothing.
+# it on. When neither is on, this exits before starting Python, whether or not Claude Code passes
+# the options, so an idle install costs nothing. Every test here reads the same store, config file
+# and spellings deslop_config.py reads, and when this shell cannot tell, it hands the call to
+# Python, which decides; tests/test_gate.py holds the two to the same decision.
 EVENT="$1"
-store_file() {  # the first <store>/$1 that exists; $DESLOP_HOME alone when it is set
-  for d in "$DESLOP_HOME" "${HOME:+$HOME/.deslop}" "${USERPROFILE:+$USERPROFILE/.deslop}"; do
-    [ -n "$d" ] && [ -f "$d/$1" ] && { echo "$d/$1"; return 0; }
-    [ -n "$DESLOP_HOME" ] && break
+WIN=""
+case "$OSTYPE" in msys*|cygwin*|win32*) WIN=1 ;; esac
+# The store: $DESLOP_HOME, else <home>/.deslop, where home is the one Python's Path.home() reads:
+# USERPROFILE, then HOMEDRIVE and HOMEPATH, on Windows; HOME elsewhere. Empty when that home is
+# not set; then nothing below is skipped.
+STORE=""
+if [ -n "$DESLOP_HOME" ]; then
+  STORE="$DESLOP_HOME"
+elif [ -n "$WIN" ]; then
+  if [ -n "${USERPROFILE+x}" ]; then
+    [ -n "$USERPROFILE" ] && STORE="$USERPROFILE/.deslop"
+  elif [ -n "$HOMEPATH" ]; then
+    STORE="${HOMEDRIVE}${HOMEPATH}/.deslop"
+  fi
+elif [ -n "$HOME" ]; then
+  STORE="$HOME/.deslop"
+fi
+CFG_FILE="$DESLOP_CONFIG"
+[ -z "$CFG_FILE" ] && [ -n "$STORE" ] && CFG_FILE="$STORE/config.json"
+[ -n "$WIN" ] && { STORE="${STORE//\\//}"; CFG_FILE="${CFG_FILE//\\//}"; }
+if [ "$EVENT" = session ] && [ -n "$STORE" ] && [ ! -f "$STORE/proposals.json" ]; then
+  exit 0
+fi
+odd() {  # $1 holds a byte outside printable ASCII, or a \u escape: Python reads it, not this shell
+  local LC_ALL=C
+  case "$1" in *'\u'*|*[![:print:][:space:]]*) return 0 ;; esac
+  return 1
+}
+on() {  # an option value Python reads as on: 1, true, yes or on, any case, spaces around
+  odd "$1" && return 0
+  local v="${1,,}"
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in true|1|yes|on) return 0 ;; esac
+  return 1
+}
+CFG="" CFG_ODD="" CFG_READ=""
+cfg_read() {  # config.json's text in CFG, once; CFG_ODD when this shell cannot read it as Python does
+  [ -n "$CFG_READ" ] && return 0
+  CFG_READ=1
+  [ -n "$CFG_FILE" ] || { CFG_ODD=1; return 0; }
+  [ -f "$CFG_FILE" ] || return 0
+  IFS= read -r -N 16777216 CFG <"$CFG_FILE"
+  [ ${#CFG} -ge 16777216 ] && CFG_ODD=1
+  odd "$CFG" && CFG_ODD=1
+  return 0
+}
+cfg_on() {  # config.json may set "$1" on: a "$1" key with any value but a plain false
+  cfg_read
+  [ -n "$CFG_ODD" ] && return 0
+  local re="\"$1\"[[:space:]]*:[[:space:]]*(.{0,6})" rest="$CFG" v
+  while [[ "$rest" =~ $re ]]; do
+    rest="${rest#*"${BASH_REMATCH[0]}"}"
+    v="${BASH_REMATCH[1]}"
+    [[ "$v" =~ ^false([^A-Za-z0-9_]|$) ]] || return 0
   done
   return 1
-}
-if [ "$EVENT" = session ]; then
-  store_file proposals.json >/dev/null || exit 0
-fi
-on() {
-  case "$1" in true|True|TRUE|1|yes|Yes|YES|on|On|ON) return 0 ;; esac
-  return 1
-}
-cfg_on() {  # config.json sets "$1": true
-  f="${DESLOP_CONFIG:-$(store_file config.json)}"
-  [ -n "$f" ] && [ -f "$f" ] && grep -Eq "\"$1\"[[:space:]]*:[[:space:]]*true" "$f"
 }
 gate_on() { on "${CLAUDE_PLUGIN_OPTION_GATE}" || cfg_on gate; }
 case "$EVENT" in
@@ -48,16 +90,20 @@ if [ "$EVENT" = pre ]; then
   # The hook JSON, read once with a builtin that reads in blocks: "read -N" (a subshell such as
   # $(cat) costs about 15 ms on Git Bash, "read -d ''" reads a pipe a byte at a time, and
   # /dev/stdin is not there when Claude Code starts bash).
-  IN=""
+  # A payload that fills the read is sent to Python whole, the rest of stdin after it. One with a
+  # \u escape or a byte outside printable ASCII goes to Python too: it decodes "clip" and
+  # reads look-alike letters, which this test cannot.
+  IN="" BIG=""
   IFS= read -r -N 16777216 IN || true
+  [ ${#IN} -ge 16777216 ] && BIG=1
   re_clip='set-clipboard|scb|clip|pbcopy|xclip|xsel|wl-copy'
   low="${IN,,}"
-  if ! [[ "$low" =~ $re_clip ]]; then
+  if [ -z "$BIG" ] && ! [[ "$low" =~ $re_clip ]] && ! odd "$IN"; then
     custom=""
     [ -n "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" ] && [ "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" != "$SEND_TOOLS_DEFAULT" ] && custom=1
     if [ -z "$custom" ]; then
-      f="${DESLOP_CONFIG:-$(store_file config.json)}"
-      [ -n "$f" ] && [ -f "$f" ] && grep -q '"send_tools"' "$f" && custom=1
+      cfg_read
+      { [ -n "$CFG_ODD" ] || [[ "$CFG" == *'"send_tools"'* ]]; } && custom=1
     fi
     re_tool='"tool_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
     re_send='send|post|reply|publish|comment|message'
@@ -66,7 +112,7 @@ if [ "$EVENT" = pre ]; then
       seen=1
       name="${BASH_REMATCH[1]}"
       rest="${rest#*"${BASH_REMATCH[0]}"}"
-      case "$name" in Bash|PowerShell) continue ;; esac
+      case "$name" in Bash|PowerShell) continue ;; *\\*) through=1; break ;; esac
       lname="${name,,}"
       if [ -n "$custom" ] || [ -z "$name" ] || [[ "$lname" =~ $re_send ]]; then through=1; break; fi
     done
@@ -91,25 +137,36 @@ for c in python3 python; do
   case "$p" in *[Ww]indows[Aa]pps*) continue ;; esac
   PY=("$p"); break
 done
+py_ok() {  # $1 is a file named python, python3 or python3.N, with .exe or not
+  [ -n "$1" ] && [ -f "$1" ] || return 1
+  local b="${1//\\//}"
+  b="${b##*/}"
+  [[ "${b,,}" =~ ^python(3(\.[0-9]+)?)?(\.exe)?$ ]]
+}
 if [ ${#PY[@]} -eq 0 ] && command -v py >/dev/null 2>&1; then
   # The py launcher adds a start of its own (about 10 ms) to every hook, so the Python it picks is
-  # asked for once and kept in the temp folder (per user on Windows, where only this path runs).
-  # A kept path that is gone is asked for again.
-  cache="${TMP:-${TEMP:-/tmp}}/deslop-python-path"
+  # asked for once and its path kept in <store>/python-path, when the store folder exists. The
+  # kept path is run only when it names a Python executable that is there; else it is asked again.
+  cache=""
+  [ -n "$STORE" ] && [ -d "$STORE" ] && cache="$STORE/python-path"
   pyexe=""
-  [ -f "$cache" ] && IFS= read -r pyexe <"$cache"
-  if [ -z "$pyexe" ] || [ ! -f "$pyexe" ]; then
+  [ -n "$cache" ] && [ -f "$cache" ] && IFS= read -r pyexe <"$cache"
+  if ! py_ok "$pyexe"; then
     pyexe=$(py -3 -c 'import sys; print(sys.executable)' 2>/dev/null)
     pyexe="${pyexe%$'\r'}"
-    [ -n "$pyexe" ] && [ -f "$pyexe" ] && { printf '%s\n' "$pyexe" >"$cache"; } 2>/dev/null
+    py_ok "$pyexe" && [ -n "$cache" ] && { printf '%s\n' "$pyexe" >"$cache"; } 2>/dev/null
   fi
-  if [ -n "$pyexe" ] && [ -f "$pyexe" ]; then PY=("$pyexe"); else PY=(py -3); fi
+  if py_ok "$pyexe"; then PY=("$pyexe"); else PY=(py -3); fi
 fi
 if [ ${#PY[@]} -eq 0 ]; then
   echo "deslop: no Python 3 on PATH; the hook did nothing" >&2
   exit 0
 fi
 # -S: deslop needs no site packages, and skipping them saves a few ms a start.
+if [ -n "$BIG" ]; then
+  { printf '%s' "$IN"; cat; } | PYTHONDONTWRITEBYTECODE=1 "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT"
+  exit $?
+fi
 if [ "$EVENT" = pre ]; then
   PYTHONDONTWRITEBYTECODE=1 exec "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT" <<<"$IN"
 fi
