@@ -383,7 +383,7 @@ class FactParity(unittest.TestCase):
              "Three customers"),
             ("We serve 40 teams. The plan has 40 seats.", "The plan has 40 seats.", "40 teams"),
             ("We serve 40 teams. The plan costs $40.", "The plan costs $40.", "40 teams"),
-            ("Revenue grew 2% and churn fell 2 points.", "Revenue grew 2% and churn fell.", "2 points"),
+            ("Revenue grew 2% and churn fell 2 points.", "Revenue grew 2% and churn fell.", "fell 2 points"),
             ("We serve 40 teams. Ticket count: 40.", "Ticket count: 40.", "40 teams"),
             ("We serve 40 teams in 3 regions.", "We serve teams in 3 regions.", "40 teams"),
             ("The migration took 2 weeks. We hired 2 engineers.", "We hired 2 engineers. It took 3 weeks.",
@@ -450,7 +450,7 @@ class FactParity(unittest.TestCase):
                 self.assertEqual(rc, 1, lines)
                 self.assertTrue(any(x.startswith("LOST number") for x in lines), lines)
         ok, rows = lost("Revenue grew 2 points and churn fell 2 points.", "Revenue grew 2 points.")
-        self.assertIn("    2 points (1 of 2 gone)", rows)
+        self.assertIn("    fell 2 points", rows)
 
     def test_a_date_number_word_or_version_in_another_form_is_kept(self):
         for before, after in (("It ships on March 3, 2026.", "It ships on 3 March 2026."),
@@ -480,12 +480,19 @@ class FactParity(unittest.TestCase):
         self.assertFalse(any("number" in r for r in rows), rows)
 
     def test_known_false_alarms_clear_with_allow_drop(self):
-        """As the README says: a count reworded to lose its noun, or an ordinal word on the cut
-        side, is not read; --allow-drop clears the first, the second is not checked."""
-        before, after = "Our 40 enterprise teams renewed.", "Our enterprise teams renewed, all 40 of them."
-        self.assertFalse(lost(before, after)[0])
-        self.assertTrue(lost(before, after, allow_drop=("40",))[0])
+        """As the README says: a count reworded to lose its noun and a minus said as a noun are
+        reported as lost, and --allow-drop clears each; an ordinal word on the cut side and a swap
+        with no words of its own are not checked."""
+        for before, after, tok in (
+                ("Our 40 enterprise teams renewed.", "Our enterprise teams renewed, all 40 of them.", "40"),
+                ("The EU has 40 teams and the US has 12 teams.", "The US has 12 teams; the EU has 40.", "40"),
+                ("Churn was -2% this quarter.", "Churn saw a 2% drop this quarter.", "-2%")):
+            with self.subTest(before=before):
+                self.assertFalse(lost(before, after)[0])
+                self.assertTrue(lost(before, after, allow_drop=(tok,))[0])
         self.assertTrue(lost("We finished third in the bake-off. We have 3 regions.", "We have 3 regions.")[0])
+        self.assertTrue(lost("Onboarding and review take 14 days and 3 days.",
+                             "Onboarding and review take 3 days and 14 days.")[0])
 
     def test_a_contraction_at_a_sentence_start_is_no_name(self):
         ok, rows = lost("Thanks for the update. Don't hesitate to reach out. We shipped it.", "We shipped it.")
@@ -640,6 +647,260 @@ class NegationParaphrase(unittest.TestCase):
         ok, out, _rp = G.run_check("The export supports SSO.", cfg, before=self.SRC, allow_drop=("support",),
                                    write=False)
         self.assertTrue(ok, out)
+
+
+class NumberParts(unittest.TestCase):
+    """A number fact holds every part that changes its meaning: its sign, direction, bound and
+    rate as well as its value, unit and scale, and what it is said of. Each part counts on both
+    sides: cut (verify) and added (a rewrite against its sources)."""
+
+    def assert_lost(self, before, after):
+        ok, rows = lost(before, after)
+        self.assertFalse(ok, rows)
+
+    def assert_kept(self, before, after):
+        ok, rows = lost(before, after)
+        self.assertTrue(ok, rows)
+
+    def test_a_sign_is_part_of_the_number(self):
+        for before, after in (("Net churn moved by -2% this quarter.", "Net churn moved by 2% this quarter."),
+                              ("Churn was -2% in Q3 2026.", "Churn was 2% in Q3 2026."),
+                              ("Net margin moved -4 points last quarter.", "Net margin moved 4 points last quarter."),
+                              ("The account balance is -$500 today.", "The account balance is $500 today."),
+                              ("The temperature hit -5 degrees overnight.", "The temperature hit 5 degrees overnight."),
+                              ("Churn changed by +2% this quarter.", "Churn changed by -2% this quarter."),
+                              ("NPS went from -10 to 15.", "NPS went from 10 to 15."),
+                              ("The error is ±2%.", "The error is 2%."),
+                              ("NRR moved minus 3 points.", "NRR moved 3 points.")):
+            with self.subTest(before=before):
+                self.assert_lost(before, after)
+                self.assertNotEqual(new_facts(after, before), [])
+        # A minus said as a down word, a plus dropped, a dash in a range or an id: all kept.
+        for before, after in (("Net churn moved by -2% this quarter.", "Net churn moved down 2% this quarter."),
+                              ("Churn changed by +2% this quarter.", "Churn changed by 2% this quarter."),
+                              ("Migration takes 3-5 weeks.", "Migration takes 3 to 5 weeks."),
+                              ("Ship ABC-123 by Friday.", "Ship ABC-123 Friday.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+
+    def test_a_direction_is_part_of_the_number(self):
+        self.assert_lost("Churn is down 2% this quarter.", "Churn is up 2% this quarter.")
+        self.assertNotEqual(new_facts("Churn is up 2% this quarter.", "Churn is down 2% this quarter."), [])
+        ok, rows = lost("Revenue grew 2 points and churn fell 2 points.", "Revenue grew 2 points.")
+        self.assertIn("    fell 2 points", rows)
+        # Most verbs say no direction, so a direction is only checked against another one.
+        for before, after in (("Churn is down 2% this quarter.", "Churn fell 2% this quarter."),
+                              ("The team cut build time by 40 percent.", "Build time fell 40%.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+
+    def test_a_bound_is_part_of_the_number(self):
+        for before, after in (("We need at least 5 seats.", "We need 5 seats."),
+                              ("We need at least 5 seats.", "We need up to 5 seats."),
+                              ("The connector requires SDK 4.2 or later.", "The connector requires SDK 4.2."),
+                              ("We have more than 40 teams.", "We have 40 teams."),
+                              ("We have roughly 40 teams.", "We have 40 teams."),
+                              ("We have about 40 teams.", "We have over 40 teams.")):
+            with self.subTest(before=before):
+                self.assert_lost(before, after)
+        self.assertNotEqual(new_facts("We need at least 5 seats.", "We need 5 seats."), [])
+        self.assertNotEqual(new_facts("We need at least 5 seats.", "We need up to 5 seats."), [])
+        # The same bound in other words is kept; a word that is often no bound ("about", "over")
+        # may go, and a hedge added is no new fact.
+        for before, after in (("We need at least 5 seats.", "We need 5 or more seats."),
+                              ("We need 10+ seats.", "We need at least 10 seats."),
+                              ("We have about 40 teams.", "We have 40 teams."),
+                              ("We talked about 3 bugs.", "We discussed 3 bugs."),
+                              ("It finished over 3 sprints.", "It finished in 3 sprints.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+        self.assertEqual(new_facts("We have about 40 teams.", "We have 40 teams."), [])
+
+    def test_a_rate_is_part_of_the_number(self):
+        for before, after in (("Pricing is $49 per seat per month.", "Pricing is $49 per seat per year."),
+                              ("The plan costs $49 per seat per month.", "The plan costs $49 per seat."),
+                              ("The plan costs $49 a month.", "The plan costs $49 a year."),
+                              ("The plan costs $49/month.", "The plan costs $49/year."),
+                              ("We process 3,000 requests per second.", "We process 3,000 requests per minute.")):
+            with self.subTest(before=before):
+                self.assert_lost(before, after)
+        ok, rows = lost("Pricing is $49 per seat per month.", "Pricing is $49 per seat per year.")
+        self.assertIn("    $49 per seat per month", rows)
+        self.assertNotEqual(new_facts("Pricing is $49 per seat per year.", "Pricing is $49 per seat per month."), [])
+        for before, after in (("It costs $40 per month.", "It costs $40 a month."),
+                              ("It costs $40 per month.", "It costs $40/month."),
+                              ("It costs $40 per month.", "It costs $40 monthly."),
+                              ("The export writes 12,400 rows per run.", "Each run writes 12,400 rows."),
+                              ("A month ago we hired 3 engineers.", "We hired 3 engineers a month ago.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+
+    def test_two_values_swapped_between_two_subjects_are_lost(self):
+        for before, after in (
+                ("Onboarding takes 14 days and security review takes 3 days.",
+                 "Onboarding takes 3 days and security review takes 14 days."),
+                ("Retention is 92% for enterprise and 78% for SMB.", "Retention is 78% for enterprise and 92% for SMB."),
+                ("Support tickets: 340 in April, 410 in May.", "Support tickets: 410 in April, 340 in May."),
+                ("- API freeze: May 4, 2026 (Dana)\n- Code freeze: May 18, 2026 (Raj)\n",
+                 "- API freeze: May 18, 2026 (Dana)\n- Code freeze: May 4, 2026 (Raj)\n"),
+                ("- Owner: Dana, due 2026-05-04\n- Owner: Raj, due 2026-05-18\n",
+                 "- Owner: Dana, due 2026-05-18\n- Owner: Raj, due 2026-05-04\n"),
+                ("- API freeze: 2026-05-04\n- Code freeze: 2026-05-18", "- Code freeze: 2026-05-04\n- API freeze: 2026-05-18"),
+                ("Beta starts May 4, 2026 and GA starts May 18, 2026.", "Beta starts May 18, 2026 and GA starts May 4, 2026.")):
+            with self.subTest(before=before[:40]):
+                self.assert_lost(before, after)
+        ok, rows = lost("Onboarding takes 14 days and security review takes 3 days.",
+                        "Onboarding takes 3 days and security review takes 14 days.")
+        self.assertIn("    14 days (swapped with 3 days)", rows)
+        before = "- API freeze: May 4, 2026 (Dana)\n- Code freeze: May 18, 2026 (Raj)\n"
+        after = "- API freeze: May 18, 2026 (Dana)\n- Code freeze: May 4, 2026 (Raj)\n"
+        ok, rows = lost(before, after, allow_drop=("May 4, 2026", "May 18, 2026"))
+        self.assertTrue(ok, rows)
+        # The same values said of the same subjects in other words are kept.
+        for before, after in (
+                ("- Dana owns the API freeze on May 4, 2026.\n- Raj owns the code freeze on May 18, 2026.\n",
+                 "Dana: API freeze, May 4, 2026. Raj: code freeze, May 18, 2026."),
+                ("Onboarding takes 14 days and security review takes 3 days.",
+                 "Security review takes 3 days; onboarding takes 14 days."),
+                ("NPS is 42 this quarter, up from 35.", "NPS rose from 35 to 42 this quarter.")):
+            with self.subTest(before=before[:40]):
+                self.assert_kept(before, after)
+
+    def test_a_label_line_and_a_sentence_say_the_same_number(self):
+        for before, after in (("The budget is $120,000.", "Budget: $120,000."),
+                              ("The contractor budget is $120,000.", "Contractor budget: $120,000."),
+                              ("Our uptime last month was 99.95%.", "Uptime last month: 99.95%."),
+                              ("Uptime last month: 99.95%.", "Our uptime last month was 99.95%."),
+                              ("We spent $40k on ads.", "Ad spend: $40k."),
+                              ("The contractor budget is $120,000.", "Contractor budget: $120k.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+        # A label whose words are not in the sentence keeps nothing.
+        self.assert_lost("The budget is $120,000.", "Headcount: $120,000.")
+
+    def test_a_spelled_percent_is_the_percent(self):
+        for before, after in (("Revenue grew by twenty-five percent this year.", "Revenue grew 25% this year."),
+                              ("Revenue grew twenty-five percent.", "Revenue grew 25 percent."),
+                              ("Revenue grew 25 percent.", "Revenue grew twenty-five percent."),
+                              ("Revenue grew five percent.", "Revenue grew 5%."),
+                              ("Revenue grew 25%.", "Revenue grew twenty-five percent."),
+                              ("We missed by 3 percent.", "We missed by three percent.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+        self.assert_lost("Revenue grew five percent.", "Revenue grew 5 points.")
+
+    def test_version_and_v_are_one_fact_both_ways(self):
+        for before, after in (("Version 2.1 of the API ships Friday.", "The v2.1 API ships Friday."),
+                              ("The v2.1 API ships Friday.", "Version 2.1 of the API ships Friday."),
+                              ("Version 3.2 of the SDK ships Friday.", "SDK v3.2 ships Friday."),
+                              ("Version 3.2 of the SDK ships Friday.", "SDK version 3.2 ships Friday.")):
+            with self.subTest(before=before):
+                self.assert_kept(before, after)
+                self.assertEqual(new_facts(after, before), [])
+        self.assert_lost("Version 2.1 of the API ships Friday.", "The v2.2 API ships Friday.")
+
+    def test_an_adjective_opening_a_sentence_is_no_name(self):
+        self.assert_kept("Annual recurring revenue is now $2.4 million.", "ARR is $2.4M.")
+
+
+# Rewrites of PM prose: L drops or swaps a fact and must fail both checks; H says the same facts
+# in other words and must pass both.
+REWRITES = [
+    ("L1", "L", "We shipped 3 of the 5 planned features in Q3 2026.", "We shipped 3 features in Q3 2026."),
+    ("L2", "L", "Launch moved from Q3 2026 to Q4 2026.", "Launch moved to Q4 2026."),
+    ("L3", "L", "Beta opens in Q3 2026 for design partners.", "Beta opens in Q3 2027 for design partners."),
+    ("L4", "L", "Migration takes 3-5 weeks per region.", "Migration takes 3 weeks per region."),
+    ("L5", "L", "We need between 10 and 12 engineers for the rebuild.", "We need 12 engineers for the rebuild."),
+    ("L6", "L", "Trial conversion rose 4 percentage points to 22%.", "Trial conversion rose 4% to 22%."),
+    ("L7", "L", "The Q1 budget is $120k for contractors.", "The Q1 budget is $120M for contractors."),
+    ("L8", "L", "ARR reached $2.4M, up from $1.9M last year.", "ARR reached $2.4M."),
+    ("L9", "L", "Onboarding takes 14 days and security review takes 3 days.",
+     "Onboarding takes 3 days and security review takes 14 days."),
+    ("L10", "L", "The connector requires SDK 4.2 or later.", "The connector requires SDK 4.1 or later."),
+    ("L11", "L", "The fix shipped in v2.3.1 on Tuesday.", "The fix shipped in v2.3 on Tuesday."),
+    ("L12", "L", "We have 40 active enterprise teams and 12 trial teams.",
+     "We have 12 active enterprise teams and 40 trial teams."),
+    ("L13", "L", "Latency fell 20% in the EU and 20% in the US.", "Latency fell 20% in the EU."),
+    ("L14", "L", "| Metric | Value |\n| --- | --- |\n| Weekly actives | 4,800 |\n| Paying teams | 310 |\n"
+     "| Churned teams | 12 |\n", "| Metric | Value |\n| --- | --- |\n| Weekly actives | 4,800 |\n| Paying teams | 310 |\n"),
+    ("L15", "L", "| Segment | Teams |\n| --- | --- |\n| Paying | 310 |\n| Trial | 95 |\n",
+     "| Segment | Teams |\n| --- | --- |\n| Paying | 95 |\n| Trial | 310 |\n"),
+    ("L16", "L", "- API freeze: May 4, 2026 (Dana)\n- Code freeze: May 18, 2026 (Raj)\n",
+     "- API freeze: May 18, 2026 (Dana)\n- Code freeze: May 4, 2026 (Raj)\n"),
+    ("L17", "L", "- Beta: June 2, 2026\n- GA: July 14, 2026\n", "- GA: July 14, 2026\n"),
+    ("L18", "L", "We interviewed twelve customers and eight admins.", "We interviewed twelve customers."),
+    ("L19", "L", "Only one region failed over during the drill.", "Only two regions failed over during the drill."),
+    ("L20", "L", "Retention is 92% for enterprise and 78% for SMB.", "Retention is 78% for enterprise and 92% for SMB."),
+    ("L21", "L", "Net churn moved by -2% this quarter.", "Net churn moved by 2% this quarter."),
+    ("L22", "L", "The p95 latency is 180 ms after the fix.", "The p95 latency is 180 s after the fix."),
+    ("L23", "L", "Pricing is $49 per seat per month.", "Pricing is $49 per seat per year."),
+    ("L24", "L", "Headcount: 14 engineers, 3 designers and 2 PMs.", "Headcount: 14 engineers, 2 designers and 3 PMs."),
+    ("L25", "L", "The rollout reached 25% of tenants by March 3 and 100% by March 17.",
+     "The rollout reached 100% of tenants by March 17."),
+    ("L26", "L", "- Owner: Dana, due 2026-05-04\n- Owner: Raj, due 2026-05-18\n",
+     "- Owner: Dana, due 2026-05-18\n- Owner: Raj, due 2026-05-04\n"),
+    ("L27", "L", "Support tickets: 340 in April, 410 in May.", "Support tickets: 410 in April, 340 in May."),
+    ("L28", "L", "We closed 12 deals in Q3 2026 and 12 in Q4 2026.", "We closed 12 deals in Q4 2026."),
+    ("L29", "L", "The SLA is 99.9% uptime and 4-hour response.", "The SLA is 99.9% uptime."),
+    ("L30", "L", "Three of the five pilots converted.", "Three pilots converted."),
+    ("H1", "H", "Launch is planned for Q3 2026.", "Launch: Q3 2026."),
+    ("H2", "H", "Migration will take between 3 and 5 weeks.", "Migration takes 3-5 weeks."),
+    ("H3", "H", "We need between 10 and 12 engineers.", "We need 10-12 engineers."),
+    ("H4", "H", "Revenue grew by twenty-five percent this year.", "Revenue grew 25% this year."),
+    ("H5", "H", "The contractor budget is $120,000.", "Contractor budget: $120k."),
+    ("H6", "H", "Annual recurring revenue is now $2.4 million.", "ARR is $2.4M."),
+    ("H7", "H", "The release is scheduled for 15 May 2026.", "Release: May 15, 2026."),
+    ("H8", "H", "Version 3.2 of the SDK ships Friday.", "SDK v3.2 ships Friday."),
+    ("H9", "H", "There is one open P1 bug.", "One P1 bug is open."),
+    ("H10", "H", "Forty active enterprise teams use the export today.", "40 active enterprise teams use the export."),
+    ("H11", "H", "The pilot lasted two weeks in total.", "The pilot ran 2 weeks."),
+    ("H12", "H", "| Metric | Value |\n| --- | --- |\n| Weekly actives | 4,800 |\n| Paying teams | 310 |\n",
+     "- Weekly actives: 4,800\n- Paying teams: 310\n"),
+    ("H13", "H", "- Paying teams: 310\n- Trial teams: 95\n", "We have 310 paying teams and 95 trial teams."),
+    ("H14", "H", "Conversion rose 4 percentage points.", "Conversion rose 4 points."),
+    ("H15", "H", "Latency dropped 30 percent, from 200 ms to 140 ms.", "Latency dropped 30%, from 200 ms to 140 ms."),
+    ("H16", "H", "The team of 6 engineers finished in 3 sprints.", "6 engineers finished in 3 sprints."),
+    ("H17", "H", "- Dana owns the API freeze on May 4, 2026.\n- Raj owns the code freeze on May 18, 2026.\n",
+     "Dana: API freeze, May 4, 2026. Raj: code freeze, May 18, 2026."),
+    ("H18", "H", "In Q3 2026 we closed 12 deals worth $1.5M in total.", "We closed 12 deals worth $1.5M in Q3 2026."),
+    ("H19", "H", "We run a 2-week sprint.", "Our sprint is 2 weeks."),
+    ("H20", "H", "We onboarded 1,200 users in 30 days.", "We onboarded 1200 users in 30 days."),
+    ("H21", "H", "Each nightly run takes 45 minutes.", "Each nightly run takes 45 min."),
+    ("H22", "H", "The EU region serves 40 active enterprise teams; we plan to add 10 more by Q4 2026.",
+     "EU serves 40 active enterprise teams and will add 10 more by Q4 2026."),
+    ("H23", "H", "Release 2026.3 ships on 2026-03-15.", "Release 2026.3 ships March 15, 2026."),
+    ("H24", "H", "We hired three engineers this month: Ana, Ben and Chen.",
+     "We hired 3 engineers this month: Ana, Ben and Chen."),
+    ("H25", "H", "NPS is 42 this quarter, up from 35.", "NPS rose from 35 to 42 this quarter."),
+    ("H26", "H", "Our response time SLA is 4 hours.", "Our SLA: 4-hour response time."),
+    ("H27", "H", "Weekly active users grew from 3,100 to 4,800 between March and May.",
+     "Weekly active users grew from 3,100 in March to 4,800 in May."),
+    ("H28", "H", "The team cut build time by 40 percent, to 6 minutes.", "Build time fell 40%, to 6 minutes."),
+]
+
+
+class Rewrites(unittest.TestCase):
+    def test_every_rewrite_gets_its_expected_result_in_verify_and_check(self):
+        import deslop_config as C  # noqa: PLC0415
+        import deslop_gate as G  # noqa: PLC0415
+        cfg = C.load()
+        self.assertEqual(len(REWRITES), 58)
+        for name, kind, before, after in REWRITES:
+            with self.subTest(case=name):
+                ok, rows = lost(before, after)
+                passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False)
+                if kind == "L":
+                    self.assertFalse(ok, rows)
+                    self.assertFalse(passed, out)
+                else:
+                    self.assertTrue(ok, rows)
+                    self.assertTrue(passed, out)
 
 
 class Speed(unittest.TestCase):
