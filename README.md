@@ -102,7 +102,7 @@ What sets it apart from a banlist:
 - A learning loop that unlearns: unused rules expire and overridden rules retire
 - A new rule that fires on your own writing never goes live
 
-The fact checks compare tokens, not meaning. They see numbers with their currency and unit (`$5` is not `5 cents`, `16GB` is not `16MB`, `3` is `three`), dates, ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). A claim restated in other words, or a changed verb with no number or negation on it, gets past them.
+The fact checks compare tokens, not meaning. They see numbers with their currency and unit (`$5` is not `5 cents`, `16GB` is not `16MB`, `3` is `three`), dates, ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A claim restated in other words, or a changed verb with no number or negation on it, gets past them.
 
 How the cut side decides a capitalised word is a name:
 

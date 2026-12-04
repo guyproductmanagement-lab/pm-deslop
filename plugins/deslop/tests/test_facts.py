@@ -443,6 +443,45 @@ class NegationParaphrase(unittest.TestCase):
         ok, rows = lost(self.SRC, after, allow_drop=("export",))
         self.assertFalse(ok, rows)
 
+    def test_a_subject_negation_matches_a_negation_said_another_way(self):
+        """ "Nothing", "nobody", "no one" and "none" negate the claim their clause makes."""
+        cases = [
+            ("The charge was not caused by anything on your end.", "Nothing on your end caused the charge."),
+            ("Nothing on your end caused the charge.", "The charge was not caused by anything on your end."),
+            ("The old export is not read by anyone.", "Nobody reads the old export."),
+            ("Nobody reads the log.", "No one reads the log."),
+            ("The jobs did not fail last night.", "None of the jobs failed last night."),
+            ("The export never failed.", "The export has never failed."),
+            ("Nothing changed. The export works.", "The export works."),
+        ]
+        for before, after in cases:
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertTrue(ok, rows)
+                self.assertEqual([k for k, _i in new_facts(after, before)], [])
+
+    def test_a_dropped_or_added_subject_negation_is_caught(self):
+        for before, after in (("Nothing caused the charge.", "The bank caused the charge."),
+                              ("Nothing on your end caused the charge.", "Your end caused the charge."),
+                              ("No one approved the plan.", "The team approved the plan."),
+                              ("Nobody uses the old export.", "Everyone uses the old export."),
+                              ("None of the jobs failed.", "The jobs failed."),
+                              ("The export never failed.", "The export failed.")):
+            with self.subTest(before=before):
+                ok, rows = lost(before, after)
+                self.assertFalse(ok, rows)
+                self.assertTrue(any("negation" in r for r in rows), rows)
+                self.assertIn("negation", [k for k, _i in new_facts(after, before)])
+        ok, _rc, lines = F.verify("The bank caused the charge.", "Nothing caused the charge.", floor=0)
+        self.assertFalse(ok)
+        self.assertTrue(any(ln.startswith("ADDED negation") for ln in lines), lines)
+        self.assertIn("negation", [k for k, _i in new_facts("Nothing caused the charge.", "The bank caused the charge.")])
+        for tok, before in (("nothing", "Nothing caused the charge."), ("no one", "No one approved the plan.")):
+            with self.subTest(tok=tok):
+                after = "The bank caused the charge." if tok == "nothing" else "The team approved the plan."
+                ok, rows = lost(before, after, allow_drop=(tok, "The", "bank", "team"))
+                self.assertTrue(ok, rows)
+
     def test_check_takes_the_waiver_for_both_sides(self):
         import deslop_config as C  # noqa: PLC0415
         import deslop_gate as G  # noqa: PLC0415

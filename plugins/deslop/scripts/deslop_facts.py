@@ -524,7 +524,7 @@ class AfterIndex:
 
 # --------------------------------------------------------------------------- negation
 
-NEGATORS = {"not", "no", "never", "none", "unable", "nor", "neither", "cannot", "dont", "doesnt",
+NEGATORS = {"not", "no", "never", "unable", "nor", "neither", "cannot", "dont", "doesnt",
             "didnt", "isnt", "arent", "wasnt", "werent", "wont", "cant", "couldnt", "shouldnt",
             "wouldnt", "hasnt", "havent", "hadnt", "aint"}
 # Words between a negator and the word it negates: "does not yet support", "is no longer".
@@ -567,18 +567,40 @@ def _prefix_negated(lw):
     return None
 
 
+# "Nothing on your end caused the charge", "nobody uses it", "none of the jobs failed", "no one
+# replied": the negation sits on the subject, so the word it negates is the verb, which may come
+# after a phrase ("on your end"). Rather than guess the verb, the rest of the clause is one negated
+# claim: it matches a negation on any of its words in the other text ("was not caused by anything
+# on your end"), and it is a flip only when the other text states its words with no negation.
+SUBJECT_NEG = {"nothing", "nobody", "none", "noone"}
+
+
 def _is_negator(w):
     w = w.lower().replace("’", "'")
     return w in NEGATORS or w.endswith("n't")
 
 
 def polarity(text):
-    """[(line_no, stem, word, negated)] for each content word. A negator ("not", "never", "fails
-    to") negates the first content word after it in the same clause, within three words. A
-    privative word ("lacks", "without", "missing") negates the last word of the run of content
-    words after it: "lacks SSO support" negates "support", as "does not support SSO" does. An un-
-    or non- form negates its own stem: "unsupported" is "not supported"."""
-    out = []
+    """[(line_no, stem, word, negated)] for each content word; see _scan."""
+    return _scan(text)[0]
+
+
+def subject_negations(text):
+    """[(line_no, key, phrase, {stem})]: each clause a subject negator ("nothing", "nobody",
+    "none", "no one") opens, with the stems of the words after it; see _scan."""
+    return _scan(text)[1]
+
+
+def _scan(text):
+    """(polarity, subject negations). Polarity: [(line_no, stem, word, negated)] for each content
+    word. A negator ("not", "never", "fails to") negates the first content word after it in the
+    same clause, within three words. A privative word ("lacks", "without", "missing") negates the
+    last word of the run of content words after it: "lacks SSO support" negates "support", as
+    "does not support SSO" does. An un- or non- form negates its own stem: "unsupported" is "not
+    supported". A subject negator
+    ("nothing", "nobody", "none", "no one") takes the rest of its clause out of the polarity list
+    and into the subject negations, as one negated claim."""
+    out, subj = [], []
     stop = LEAD | NOT_UNIT
     for no, line in enumerate(text.splitlines(), 1):
         for clause in _CLAUSE.split(line):
@@ -588,6 +610,16 @@ def polarity(text):
                 w = toks[i]
                 lw = w.lower()
                 i += 1
+                two = lw == "no" and i < len(toks) and toks[i].lower() == "one"
+                if lw in SUBJECT_NEG or two:
+                    rest = toks[i + 1:] if two else toks[i:]
+                    stems = {_stem(x) for x in rest
+                             if len(x) >= 3 and x.lower() not in stop and x.lower() not in NEG_SKIP
+                             and not _is_negator(x)}
+                    if stems:
+                        word = "no one" if two else lw
+                        subj.append((no, word, " ".join([word] + rest), stems))
+                    break
                 if _is_negator(w) or (lw in FAIL_TO and i < len(toks) and toks[i].lower() == "to"):
                     pending = 3
                     continue
@@ -622,13 +654,13 @@ def polarity(text):
                     continue
                 if len(lw) >= 3 and lw not in stop and lw not in NEG_SKIP:
                     out.append((no, _stem(w), w, False))
-    return out
+    return out, subj
 
 
-def _polarity_counts(text, words=None):
+def _polarity_counts(text, words=None, scanned=None):
     """{stem: [negated, stated]}; words, when given, gets each stem's first spelling."""
     counts = {}
-    for _no, stem, w, neg in polarity(text):
+    for _no, stem, w, neg in (scanned if scanned is not None else polarity(text)):
         c = counts.setdefault(stem, [0, 0])
         c[0 if neg else 1] += 1
         if words is not None and stem not in words:
@@ -641,7 +673,8 @@ def negation_flips(before, after, kinds=False):
     instead, or the other way round. A word cut altogether is not a flip; the other facts catch
     that. kinds: each tuple also says "dropped" or "added"."""
     words = {}
-    b, a = _polarity_counts(before, words), _polarity_counts(after)
+    (scan_b, sb), (scan_a, sa) = _scan(before), _scan(after)
+    b, a = _polarity_counts(before, words, scan_b), _polarity_counts(after, None, scan_a)
     out = []
     for stem, (nb, pb) in b.items():
         na, pa = a.get(stem, [0, 0])
@@ -649,7 +682,29 @@ def negation_flips(before, after, kinds=False):
             out.append((stem, f"not {words[stem]} -> {words[stem]} (the negation was dropped)", "dropped"))
         elif pb > pa and na > nb:
             out.append((stem, f"{words[stem]} -> not {words[stem]} (a negation was added)", "added"))
+    # A subject negation is kept when the other text negates any word of its clause, and flipped
+    # when the other text states one of its words more often, with none of them negated.
+    neg_b, neg_a = _negated_stems(b, sb), _negated_stems(a, sa)
+    for subjs, other_neg, this, that, kind in ((sb, neg_a, b, a, "dropped"), (sa, neg_b, a, b, "added")):
+        for _no, word, phrase, stems in subjs:
+            if stems & other_neg:
+                continue
+            if any(that.get(s, (0, 0))[1] > this.get(s, (0, 0))[1] for s in stems):
+                msg = (f"{phrase} -> the negation \"{word}\" was dropped" if kind == "dropped"
+                       else f"{phrase} (a negation was added)")
+                out.append((_subject_key(word), msg, kind))
     return out if kinds else [(s, m) for s, m, _k in out]
+
+
+def _subject_key(word):
+    """The stem an --allow-drop token must match to waive a subject negation: "nothing" or
+    "no one"."""
+    return word if " " in word else _stem(word)
+
+
+def _negated_stems(counts, subjs):
+    """Every stem negated anywhere: by a negator, a privative or a subject negation."""
+    return {s for s, (n, _p) in counts.items() if n} | {s for *_x, stems in subjs for s in stems}
 
 
 def negation_waived(stem, allow):
@@ -657,7 +712,7 @@ def negation_waived(stem, allow):
     ("support", "supported", "not support"), or the whole report line."""
     for tok in allow:
         t = re.sub(r"^not\s+", "", tok.strip().lower())
-        if t and " " not in t and _stem(t) == stem:
+        if t == stem or (t and " " not in t and _stem(t) == stem):
             return tok
     return None
 
@@ -892,7 +947,9 @@ class Sources:
                 for x in vals:
                     self.units.setdefault(x, set()).add(u)
                     self.unit_values.setdefault(u, set()).add(x)
-        self.polarity = _polarity_counts(raw)
+        scanned, self.subject_neg = _scan(raw)
+        self.polarity = _polarity_counts(raw, None, scanned)
+        self.negated = _negated_stems(self.polarity, self.subject_neg)
         for m in re.finditer(r"\d+(?:\.\d+)?", raw):
             v = num_value(m.group(0))
             if v is not None:
@@ -1172,7 +1229,28 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             new.append((no, kind, item, line))
     lines = rewrite.splitlines()
     seen = set()
-    for (no, stem, w, neg) in polarity(rewrite):
+    scanned, subjs = _scan(rewrite)
+    counts = _polarity_counts(rewrite, None, scanned)
+    rneg = _negated_stems(counts, subjs)
+    # A subject negation in the rewrite that no source holds: no source negates any of its words,
+    # and a source states one.
+    for no, word, phrase, stems in subjs:
+        if negation_waived(_subject_key(word), allow):
+            continue
+        if not stems & srcs.negated and any(srcs.polarity.get(s, (0, 0))[1] for s in stems):
+            new.append((no, "negation", f"{phrase} (no source negates it)", lines[no - 1]))
+    # A source's subject negation the rewrite states as true: the rewrite states one of its words
+    # that no source states, and negates none of them.
+    for _sno, _word, phrase, stems in srcs.subject_neg:
+        if stems & rneg:
+            continue
+        for (no, stem, w, neg) in scanned:
+            if (not neg and stem in stems and stem not in seen and not srcs.polarity.get(stem, (0, 0))[1]
+                    and not negation_waived(stem, allow)):
+                new.append((no, "negation", f'{w} (a source negates it: "{phrase}")', lines[no - 1]))
+                seen |= stems       # one flag per negated claim, not one per word of it
+                break
+    for (no, stem, w, neg) in scanned:
         sn, sp = srcs.polarity.get(stem, [0, 0])
         if stem in seen or negation_waived(stem, allow):
             continue
