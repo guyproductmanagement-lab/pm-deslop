@@ -300,7 +300,7 @@ A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `
 
 In Claude Code, set the plugin options in `/config` or under `pluginConfigs["deslop@deslop"].options` in `settings.json`.
 
-How plugin options and `config.json` combine: Claude Code hands options to the hooks as `CLAUDE_PLUGIN_OPTION_<KEY>`, and it is not verified here whether it passes every option with its default or only the ones you set. So deslop ignores an option whose value equals its default, and `config.json` decides that key. An option you set to anything else wins over `config.json`. To turn off what `config.json` turns on, change `config.json`.
+How plugin options and `config.json` combine: Claude Code hands options to the hooks as `CLAUDE_PLUGIN_OPTION_<KEY>`. An option at its default never overrides `config.json`: deslop ignores an option whose value equals its default, and `config.json` decides that key. An option you set to anything else wins over `config.json`. To turn off what `config.json` turns on, change `config.json`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
