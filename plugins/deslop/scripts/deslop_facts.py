@@ -585,8 +585,8 @@ def _head_words(text, pos):
 
 
 def _label_words(text, start):
-    """Stems of a headless number's label: its table row's first cell, or the words before a
-    colon right before it ("Teams: 40"). () when there is none."""
+    """(stems, as written) of a headless number's label: its table row's first cell, or the
+    words before a colon right before it ("Teams: 40"). ((), "") when there is none."""
     ls = text.rfind("\n", 0, start) + 1
     before = text[ls:start]
     if before.lstrip().startswith("|"):
@@ -596,7 +596,7 @@ def _label_words(text, start):
         m = _LABEL.search(before[-80:])
         lab = m.group(1) if m else ""
     words_ = [w for w in _WORDS.findall(lab) if not _stop_word(w.lower())]
-    return tuple(_count_stem(w) for w in words_[-HEAD_WORDS:])
+    return tuple(_count_stem(w) for w in words_[-HEAD_WORDS:]), " ".join(words_[-HEAD_WORDS:])
 
 
 class Num:
@@ -634,7 +634,7 @@ def number_occurrences(text, after=False):
 
     def add(start, end, val, cur, unit, pct, ord_, bare):
         words_ = _head_words(text, end)
-        label = () if words_ else _label_words(text, start)
+        label, label_text = ((), "") if words_ else _label_words(text, start)
         if after and not unit:
             unit = _near_unit(text, start)
         if words_:
@@ -642,7 +642,7 @@ def number_occurrences(text, after=False):
             first = run.group(1).split()[0] if run and run.group(1).split() else ""
             shown = text[start:end] + ("-" if text[end:end + 1] == "-" else " ") + first if first else bare
         elif label:
-            shown = f"{bare} ({' '.join(label)})"
+            shown = f"{bare} ({label_text})"
         else:
             shown = bare
         out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare))
