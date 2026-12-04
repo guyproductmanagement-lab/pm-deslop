@@ -86,3 +86,4 @@ cash runway burn payroll billings valuation dilution
 ; Imperative verbs that open a runbook or support step: "Contact the on-call engineer", "Escalate to SRE"
 contact escalate submit visit refer notify consult verify invite select assign restart
 remind request reset retry rotate revoke disable enable approve attach upload download install
+book ensure ping track log pay arrange reach join grab bring hold flag tag mark record document note sync

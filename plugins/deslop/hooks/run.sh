@@ -85,7 +85,7 @@ case "$EVENT" in pre|stop) [ -n "$DESLOP_GATE_OFF" ] && exit 0 ;; esac
 # with no tool name to read. Every "tool_name" in the payload is read, so a nested one cannot hide
 # the real one. This test only ever lets more through than the gate denies; tests/test_gate.py
 # holds it to that.
-SEND_TOOLS_DEFAULT='(?i)^mcp__(?!.*(?:^|_)(?:get|list|read|search|fetch|find|query)_).*(send|post|reply|publish|comment|message)'
+SEND_TOOLS_DEFAULT='(?i)^mcp__(?!(?:.*__)?(?:[a-z0-9]+[_-])?(?:get|list|read|search|fetch|find|query)[_-]).*(send|post|reply|publish|comment|message|forward|canvas)'
 if [ "$EVENT" = pre ]; then
   # The hook JSON, read once with a builtin that reads in blocks: "read -N" (a subshell such as
   # $(cat) costs about 15 ms on Git Bash, "read -d ''" reads a pipe a byte at a time, and
@@ -106,7 +106,7 @@ if [ "$EVENT" = pre ]; then
       { [ -n "$CFG_ODD" ] || [[ "$CFG" == *'"send_tools"'* ]]; } && custom=1
     fi
     re_tool='"tool_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
-    re_send='send|post|reply|publish|comment|message'
+    re_send='send|post|reply|publish|comment|message|forward|canvas'
     rest="$IN" seen="" through=""
     while [[ "$rest" =~ $re_tool ]]; do
       seen=1

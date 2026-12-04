@@ -528,10 +528,10 @@
    "name": "negative-parallelism",
    "category": "structure",
    "level": "warning",
-   "message": "'not just X, but Y' frame; say the Y",
-   "pattern": "\\b(?:not (?:just|only|merely) [^.;:\\n\\x00]{1,60}?,? but\\b|(?:it'?s|this is|that'?s|it is|this isn'?t|it isn'?t) not (?:just |only |merely )?(?:about )?[^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|this is|it is)\\b|(?:isn'?t|aren'?t|is not|are not) (?:just|only|merely) [^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|they'?re|it is|they are)\\b|(?:(?:it'?s|this is|it is) not|(?:this|it) isn'?t) about [^.;:\\n\\x00]{1,50}?[.;] +(?:it'?s|this is|it is) about\\b|\\bmore than just\\b)",
+   "message": "'not X, it's Y' frame: state the Y plainly, without the X it is set against",
+   "pattern": "\\b(?:not (?:just|only|merely) [^.;:\\n\\x00]{1,60}?,? but\\b|(?:it'?s|this is|that'?s|it is|this isn'?t|it isn'?t) not (?:just |only |merely )?(?:about )?[^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|this is|it is)\\b|(?:isn'?t|aren'?t|is not|are not) (?:just|only|merely) [^.;:\\n\\x00]{1,50}?[,;] (?:it'?s|they'?re|it is|they are)\\b|(?:(?:it'?s|this is|it is) not|(?:this|it) isn'?t) about [^.;:\\n\\x00]{1,50}?[.;] +(?:it'?s|this is|it is) about\\b|\\bmore than just\\b|\\b(?:it|this|that|they|these|those)(?:'s not|'re not| isn'?t| aren'?t| wasn'?t| weren'?t| is not| are not| was not| were not) (?:just |only |merely |simply )?(?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:it|this|that|they|these|those)(?:'s|'re| is| are| was| were) (?:about )?(?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\bthe (?-i:[a-z]+) (?:isn'?t|aren'?t|wasn'?t|weren'?t|is not|are not|was not|were not) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.;,] +the (?-i:[a-z]+) (?:is|are|was|were) (?:about )?(?:the|a|an|my|our|your|their|its) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|\\b(?:we|they|you|i|he|she) (?:don'?t|doesn'?t|didn'?t|do not|does not|did not) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?:[,;.:]|\\s?[\\u2014\\u2013]|\\s-)\\s+(?:we|they|you|i|he|she) (?-i:[a-z]+) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})(?=[.!?]|$|\\n)|(?:^|\\n|[.!?]\\s+)not (?:just )?(?:a|an|the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.,!] +(?:just )?(?:a|an|the|it's a|it's an|it's the) (?-i:[a-z][a-z'-]*(?: [a-z][a-z'-]*){0,3})[.!]|(?:^|\\n|[.!?]\\s+)less (?-i:[a-z]+(?: [a-z]+)?)[,;.] +more (?-i:[a-z]+(?: [a-z]+)?)[.!]|(?:^|\\n|[.!?]\\s+)(?-i:[A-Z][a-z]+), not (?-i:[a-z]+)[.!])",
    "flags": "i",
-   "suggest": "state the point directly",
+   "suggest": "say the Y as a plain claim",
    "why": "Negative parallelism is a listed model construction (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
@@ -539,10 +539,18 @@
      "The export is not just faster, it's a new way to work.",
      "This is not only about speed, but about trust.",
      "It's not about features. It's about outcomes.",
-     "This isn't about features. It's about outcomes."
+     "This isn't about features. It's about outcomes.",
+     "We don't sell software; we sell outcomes.",
+     "Not a bug. A feature.",
+     "The problem isn't the price. The problem is the onboarding.",
+     "It wasn't luck, it was preparation.",
+     "This is not a dashboard. This is a command center."
     ],
     "good": [
-     "It's not fast, and the docs do not say why. Not only the export broke."
+     "It's not fast, and the docs do not say why. Not only the export broke.",
+     "We don't support SAML; we support SCIM.",
+     "Free doesn't include SSO; Pro does.",
+     "It's not available in EU, only in US."
     ]
    }
   },

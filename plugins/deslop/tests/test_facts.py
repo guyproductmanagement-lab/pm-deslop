@@ -1060,6 +1060,22 @@ class FlagsAndLines(unittest.TestCase):
         self.assertIn("Custom domains", lost[1])
         self.assertNotEqual(F.verify(b, a, floor=0, allow_drop=("custom domains", "custom roles"))[1], 1)
 
+    def test_each_negated_claim_turned_has_its_own_flag(self):
+        b = "The app does not support SSO. It does not support SCIM. It does not support Okta groups."
+        a = "The app supports SSO. It supports SCIM. It supports Okta groups."
+        _ok, rc, lines = F.verify(b, a, floor=0)
+        text = "\n".join(lines)
+        self.assertEqual(rc, 1)
+        for flag in ("support sso", "support scim", "support okta groups"):
+            self.assertIn(f'--allow-drop "{flag}"', text)
+        # One claim's flag clears that claim only; the verb clears all three, each listed.
+        _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("support sso",))
+        self.assertEqual(rc, 1)
+        self.assertEqual(sum("LOST negation" in x for x in lines), 1)
+        _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("support",))
+        self.assertNotEqual(rc, 1)
+        self.assertIn("DROPPED ON PURPOSE (--allow-drop, 3)", "\n".join(lines))
+
     def test_a_row_warning_names_the_rows_own_line(self):
         b = "\n".join(f"- Feature {i}: Q{1 + i % 4} 2027" for i in range(1, 20))
         a = b.replace("- Feature 15: Q4 2027", "- Feature 15: Q1 2028")

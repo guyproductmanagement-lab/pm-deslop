@@ -768,11 +768,19 @@ def split_command(cmd):
 
 # A clipboard command as a command word: the start of a pipeline stage, in a subshell or not
 # ("(clip < draft.md)"), by its path or not ("/c/Windows/System32/clip.exe"), quoted or not
-# ("| 'clip'"). "clip" or "scb" inside a commit message or as an argument is not a copy.
-CLIP_STAGE = re.compile(r"(?i)^\s*(?:[({]\s*|\$\(\s*|&\s*)*['\"]?(?:[\w.:~-]*[/\\])*"
+# ("| 'clip'"), after a command that runs the next one ("env clip", "nohup clip", "time clip").
+# "clip" or "scb" inside a commit message or as an argument is not a copy.
+CLIP_STAGE = re.compile(r"(?i)^\s*(?:[({]\s*|\$\(\s*|&\s*|(?:env|command|nohup|time|exec|sudo|builtin)\s+)*"
+                        r"['\"]?(?:[\w.:~-]*[/\\])*"
                         r"(?:set-clipboard|scb|clip(?:\.exe)?|pbcopy|xclip|xsel|wl-copy)['\"]?(?![\w.-])")
-# Output sent to the clipboard device of Cygwin and Git Bash: "cat draft.md > /dev/clipboard".
-CLIP_DEVICE = re.compile(r"(?i)>>?\s*['\"]?/dev/clipboard\b")
+# Output sent to the clipboard device of Cygwin and Git Bash ("cat draft.md > /dev/clipboard",
+# "| tee /dev/clipboard", "cp draft.md /dev/clipboard", "dd of=/dev/clipboard"), or the .NET
+# clipboard ("[Windows.Forms.Clipboard]::SetText(...)").
+CLIP_DEVICE = re.compile(r"(?i)(?:>>?|\btee\b(?:\s+-\w+)*|\b(?:cp|copy|copy-item|install)\b[^|;&]*?|\bof=)"
+                         r"\s*['\"]?/dev/clipboard\b|\[(?:system\.)?windows\.forms\.clipboard\]::settext")
+# A command that changes the folder the next commands run in: "cd docs", "pushd docs",
+# "Set-Location docs".
+CHDIR = re.compile(r"(?i)^\s*(?:cd|pushd|chdir|set-location|sl|push-location)(?:\s+(?:-path\s+|-literalpath\s+)?(.*?))?\s*$")
 # A shell started with a command string: "powershell -c 'Get-Content d.md | Set-Clipboard'".
 NESTED_SHELL = re.compile(r"(?i)^\s*&?\s*['\"]?(?:[\w.:~-]*[/\\])*(?:powershell|pwsh|cmd|bash|sh|zsh)(?:\.exe)?['\"]?"
                           r"\s+(?:-\w+\s+)*?(?:-c|-command|/c|/k)\b")
@@ -824,6 +832,47 @@ def _transforms(stages):
     return False
 
 
+# A quoted path with spaces: "My Drafts/note.md", "C:/Users/me/My Drafts/note.md".
+QUOTED_PATH = re.compile(r"^[^\n<>|*?\"]{1,260}\.[A-Za-z0-9]{1,9}$")
+HOME_VAR = re.compile(r"(?i)^(?:~|\$\{?home\}?|\$env:(?:home|userprofile))(?=[/\\]|$)")
+PWD_VAR = re.compile(r"(?i)^(?:\$\{?pwd\}?|\$pwd)(?=[/\\]|$)")
+
+
+def _expand(tok, cwd):
+    """(path, sure): tok with $HOME, ~ and $PWD expanded. Not sure when another variable stays in
+    it, or when it is relative and the folder the command runs in is not known (cwd None)."""
+    m = HOME_VAR.match(tok)
+    if m:
+        tok = os.path.expanduser("~") + tok[m.end():]
+    m = PWD_VAR.match(tok)
+    if m:
+        if cwd is None:
+            return tok, False
+        tok = (cwd or os.getcwd()) + tok[m.end():]
+    if "$" in tok or "`" in tok or "%" in tok:
+        return tok, False
+    if cwd is None and not pathlib.PurePath(norm_path(tok)).is_absolute() and not re.match(r"^[A-Za-z]:", tok):
+        return tok, False
+    return tok, True
+
+
+def _chdir(seg, cwd):
+    """The folder the next commands run in after seg, None when it cannot be known, or cwd when
+    seg changes no folder."""
+    m = CHDIR.match(seg.rawtext())
+    if not m:
+        if re.match(r"(?i)^\s*(?:popd|pop-location)\b", seg.rawtext()):
+            return None
+        return cwd
+    arg = (m.group(1) or "").strip().strip("'\"")
+    if not arg or arg == "~":
+        return os.path.expanduser("~")
+    arg, sure = _expand(arg, cwd)
+    if not sure or arg == "-":
+        return None
+    return str(resolve(arg, cwd or ""))
+
+
 def _inputs(seg, cwd, exts, written, variables):
     """([(label, text)], transformed, why denied or "") for what one segment hands on: files it
     reads (prose extensions only), heredocs, quoted and echoed strings, and variables."""
@@ -847,11 +896,23 @@ def _inputs(seg, cwd, exts, written, variables):
         if name in variables:
             texts += variables[name][0]
             transformed = transformed or variables[name][1]
-    singles = [q.strip() for q in seg.literals if q.strip() and len(q.split()) == 1]
-    for tok in TOKEN.findall(bare) + singles:
-        if tok.startswith("-") or tok.startswith("$") or not re.search(r"[/\\.]", tok):
+    # Quoted paths, spaces and all ("My Drafts/note.md"), and paths with escaped spaces
+    # (My\ Drafts/note.md) are paths too.
+    quoted = [q.strip() for q in seg.literals if q.strip() and (len(q.split()) == 1 or QUOTED_PATH.match(q.strip()))]
+    toks = [re.sub(r"^(?:if|of)=", "", x.replace("\0", " ")) for x in TOKEN.findall(re.sub(r"\\ ", "\0", bare))]
+    for tok in toks + quoted:
+        if tok.startswith("-") or not re.search(r"[/\\.]", tok):
             continue
-        p = resolve(tok, cwd)
+        tok, sure = _expand(tok, cwd)
+        if tok is None:
+            continue
+        if not sure:
+            if pathlib.PurePath(tok).suffix.lower() in exts:
+                return texts, transformed, (f"the hook cannot tell which file {tok} is (a variable or a "
+                                            "change of folder it cannot follow), so the copied text "
+                                            "cannot be checked; copy the file by its full path.")
+            continue
+        p = resolve(tok, cwd or "")
         if str(p) in written:
             return texts, transformed, (f"this command writes {tok} and copies it in one go, so the copied "
                                         "text cannot be checked; check that file, then copy it on its own.")
@@ -877,22 +938,27 @@ def clip_texts(cmd, cwd="", extensions=(".md", ".markdown", ".txt"), min_words=2
     first or that does not exist yet (the hook cannot see what will be copied), and a copy that
     passes min_words or more of prose through another command (sed, awk, head, -replace) first."""
     segs = split_command(cmd)
-    nested = []
+    nested, here = [], cwd
     for s in segs:
         if NESTED_SHELL.match(s.rawtext()):
             # The command string a nested shell runs is read as a command line of its own.
             for lit in s.literals:
-                got = clip_texts(lit, cwd, extensions, min_words)
+                got = clip_texts(lit, here, extensions, min_words)
                 if got is not None:
                     nested.append(got)
+        here = _chdir(s, here)
     clips = [s for s in segs if _copies(s)]
-    if not clips:
-        if not nested:
-            return None
+    if nested:
+        # A nested shell's copy is judged as its own command line, and that judgement stands.
         texts = [x for got, _why in nested for x in got]
-        return texts, next((why for _got, why in nested if why), "")
+        why = next((why for _got, why in nested if why), "")
+        if why or not clips:
+            return texts, why
+    if not clips:
+        return None
     exts = {e.lower() if e.startswith(".") else "." + e.lower() for e in extensions}
-    written, variables, texts = set(), {}, []
+    written, variables = set(), {}
+    texts = [x for got, _why in nested for x in got]
     for seg in segs:
         bare = seg.text()
         if seg in clips:
@@ -910,10 +976,12 @@ def clip_texts(cmd, cwd="", extensions=(".md", ".markdown", ".txt"), min_words=2
                 got, transformed, _why = _inputs(seg, cwd, exts, written, variables)
                 variables[m.group(1)] = (got, transformed)
         for t in WRITES.findall(bare):
-            written.add(str(resolve(t, cwd)))
+            written.add(str(resolve(t, cwd or "")))
         tgt = _copy_target(bare)
         if tgt:
-            written.add(str(resolve(tgt, cwd)))
+            written.add(str(resolve(tgt, cwd or "")))
+        # "cd docs && cat note.md | clip" reads docs/note.md.
+        cwd = _chdir(seg, cwd)
     return texts, ""
 
 

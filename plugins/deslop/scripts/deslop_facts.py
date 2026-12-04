@@ -719,7 +719,7 @@ VERB_AFTER = {"need", "needs", "needed", "require", "requires", "required", "rem
               "cover", "covers", "covered", "introduce", "introduces", "introduced", "unlock",
               "unlocks", "unlocked", "should", "must", "may", "might", "can", "could", "would",
               "shall", "after", "before", "since", "until", "because", "despite", "during", "via",
-              "versus", "vs"}
+              "versus", "vs", "compared", "comparing", "relative", "contrasted"}
 # Verbs that are also nouns a count can take ("5 ships", "3 runs"): read as verbs only after a
 # sum or a percent ("Orders above $500 ship free").
 VERB_AFTER_VALUE = {"ship", "ships", "shipped", "run", "runs", "pay", "pays", "paid", "sell",
@@ -2163,48 +2163,70 @@ def _swaps(bocc, cands, same, comparable):
 def _max_match(bcls, acls):
     """How many of each before class [rep, count] the after classes keep, one to one: a max flow
     from the before classes to the after classes they can match. Equal numbers form one class, so
-    the graph stays small even on a long table."""
+    the graph stays small even on a long table. The flow starts from each class kept as it was
+    (the same key on both sides), and only what is left is searched, by augmenting paths; a
+    class's matches are read only when a path reaches it, so a long table with one value
+    repeated in every row (a quarter and year column) stays linear, not quadratic."""
     import collections  # noqa: PLC0415
-    nb = len(bcls)
-    src, sink = nb + len(acls), nb + len(acls) + 1
-    cap, adj = {}, [[] for _ in range(sink + 1)]
+    left = [n for _rep, n in bcls]        # what each before class still needs
+    right = [m for _rep, m in acls]       # what each after class can still give
+    users = {}                            # after class -> {before class: units it gives it}
+    by_key = {}
+    for j, (arep, _m) in enumerate(acls):
+        by_key.setdefault(arep.key(), []).append(j)
+    for i, (rep, _n) in enumerate(bcls):
+        for j in by_key.get(rep.key(), ()):
+            if left[i] and right[j] and _num_match(rep, acls[j][0]):
+                f = min(left[i], right[j])
+                left[i] -= f
+                right[j] -= f
+                users.setdefault(j, {})[i] = users.get(j, {}).get(i, 0) + f
+    nbrs = {}
 
-    def edge(u, v, c):
-        if (u, v) not in cap:
-            adj[u].append(v)
-            adj[v].append(u)
-        cap[(u, v)] = cap.get((u, v), 0) + c
-        cap.setdefault((v, u), 0)
+    def matches(i):
+        if i not in nbrs:
+            nbrs[i] = [j for j, (arep, _m) in enumerate(acls) if _num_match(bcls[i][0], arep)]
+        return nbrs[i]
 
-    for i, (rep, n) in enumerate(bcls):
-        edge(src, i, n)
-        for j, (arep, _m) in enumerate(acls):
-            if _num_match(rep, arep):
-                edge(i, nb + j, n)
-    for j, (_arep, m) in enumerate(acls):
-        edge(nb + j, sink, m)
     while True:
-        prev, queue = {src: None}, collections.deque([src])
-        while queue and sink not in prev:
-            u = queue.popleft()
-            for v in adj[u]:
-                if v not in prev and cap[(u, v)] > 0:
-                    prev[v] = u
-                    queue.append(v)
-        if sink not in prev:
+        starts = [i for i in range(len(bcls)) if left[i] > 0]
+        if not starts:
             break
-        amount, v = None, sink
-        while prev[v] is not None:
-            c = cap[(prev[v], v)]
-            amount = c if amount is None else min(amount, c)
-            v = prev[v]
-        v = sink
-        while prev[v] is not None:
-            u = prev[v]
-            cap[(u, v)] -= amount
-            cap[(v, u)] += amount
-            v = u
-    return [n - cap[(src, i)] for i, (_rep, n) in enumerate(bcls)]
+        prev_b = {i: None for i in starts}
+        prev_a, end = {}, None
+        queue = collections.deque(starts)
+        while queue and end is None:
+            i = queue.popleft()
+            for j in matches(i):
+                if j in prev_a:
+                    continue
+                prev_a[j] = i
+                if right[j] > 0:
+                    end = j
+                    break
+                for i2, f in users.get(j, {}).items():
+                    if f > 0 and i2 not in prev_b:
+                        prev_b[i2] = j
+                        queue.append(i2)
+        if end is None:
+            break
+        # Walk the path back: forward edges i -> j, and reverse edges (i takes back units it gave j).
+        steps, j = [], end
+        while True:
+            i = prev_a[j]
+            steps.append((i, j, 1))
+            back = prev_b[i]
+            if back is None:
+                first = i
+                break
+            steps.append((i, back, -1))
+            j = back
+        amount = min([left[first], right[end]] + [users[jj][ii] for ii, jj, s in steps if s < 0])
+        for ii, jj, s in steps:
+            users.setdefault(jj, {})[ii] = users.get(jj, {}).get(ii, 0) + s * amount
+        left[first] -= amount
+        right[end] -= amount
+    return [n - left[i] for i, (_rep, n) in enumerate(bcls)]
 
 
 def _class_add(classes, n):
@@ -2753,7 +2775,7 @@ _QA = re.compile(r"(?im)(?P<q>(?<![^\s])(?:(?:q|question)[ \t]*[:.)][ \t]*)?(?P<
                  r"(?P<gap>[ \t]*(?:\n[ \t]*)?(?:(?:a|answer)[ \t]*[:.)][ \t]*)?)(?P<ans>yes|no)\b"
                  r"(?P<tail>[^.!?\n|]{0,80}[.!]?)")
 # "Mitigation: none yet.", "Customer-managed keys: No." on a line of their own or after a stop.
-_LABEL_YN = re.compile(r"(?m)(?P<pre>^[ \t]*|[.!?;][ \t]+)(?P<label>[A-Za-z][\w'’-]*(?:[ \t]+[A-Za-z][\w'’-]*){0,4})"
+_LABEL_YN = re.compile(r"(?m)(?P<pre>^[ \t]*|[.!?;,][ \t]+)(?P<label>[A-Za-z][\w'’-]*(?:[ \t]+[A-Za-z][\w'’-]*){0,4})"
                        r"[ \t]*:[ \t]*(?P<val>[^.;,!?\n|:]{1,24}?)(?P<yet>[ \t]+(?:yet|so far|for now))?"
                        r"[ \t]*(?=[.;,!]|$)")
 
@@ -2782,6 +2804,8 @@ _KEEP_FROM = re.compile(r"(?i)(\b(?:stops?|stopped|stopping|prevents?|prevented|
                         r"keeping|blocks?|blocked|blocking)\b(?:[ \t]+[\w'\u2019-]+){0,4}?[ \t]+from[ \t]+)"
                         r"([A-Za-z]+ing\b)")
 _NEED_NO = re.compile(r"(?i)\b(needs?|needed|requires?|required)[ \t]+no[ \t]+")
+# "exclude" is "not include": "Prices exclude VAT" turned into "Prices include VAT" is a flip.
+_EXCLUDE = re.compile(r"(?i)\bexclud(e|es|ed|ing)\b")
 
 
 @_once
@@ -2796,6 +2820,7 @@ def _pol_read(text):
     not recur"), and "need no change" is "do not need to change"."""
     text = _KEEP_FROM.sub(lambda m: m.group(1) + "not " + m.group(2), text)
     text = _NEED_NO.sub(lambda m: "do not " + m.group(1) + " any ", text)
+    text = _EXCLUDE.sub(lambda m: "not includ" + m.group(1), text)
     claims = []
     if "|" not in text and ":" not in text and "?" not in text:
         return text, claims
@@ -2810,8 +2835,13 @@ def _pol_read(text):
                 no = src.count("\n", 0, m.start("ans")) + 1
                 claims.append((no, frozenset(_stem(w) for w in words), m.group("ans").lower() == "no",
                                _stem(words[-1]), f"{body.strip()}? {m.group('ans')}"))
-            # The question and its answer leave the count text, newlines kept.
-            return "\n" * m.group(0).count("\n")
+            # The question and its answer leave the count text, newlines kept; its claim checks
+            # it. A "No" leaves its words said both ways, so the counts take neither side: a
+            # rewrite that says "You cannot downgrade" next to the answer's own "Downgrades take
+            # effect at renewal" adds no negation, and "Admins cannot" drops none.
+            said = (f" {_MARK}not " + " ".join(words) + f" . {_MARK}" + " ".join(words) + " ."
+                    if words and m.group("ans").lower() == "no" else "")
+            return said + "\n" * m.group(0).count("\n")
         text = _QA.sub(qa, text)
     lines = text.split("\n")
     out = list(lines)
@@ -2855,10 +2885,10 @@ def _pol_read(text):
             yn = _yes_no(m.group("val"))
             label = m.group("label")
             if yn is not None:
-                out[i] = f"{'not ' if yn else ''}{label} ;"
+                out[i] = f"{_MARK}{'not ' if yn else ''}{label} ;"
             else:
                 pieces = [p for p in re.split(r"\s*[;,]\s+", m.group("val")) if p.strip()]
-                out[i] = " ; ".join(f"{label} {p}" for p in pieces) + " ;"
+                out[i] = " ; ".join(f"{_MARK}{label} {p}" for p in pieces) + " ;"
         elif ":" in lines[i]:
             out[i] = _LABEL_YN.sub(_label_yn, lines[i])
         i += 1
@@ -2866,6 +2896,9 @@ def _pol_read(text):
 
 
 _CLAIM_GENERIC_STEMS = frozenset(_stem(w) for w in _CLAIM_GENERIC)
+# Marks a clause the count text says for a list line, a label line or a question's answer: their
+# claims are read as cells and answers, never again as prose negations.
+_MARK = "\u2063"
 
 
 def _label_yn(m):
@@ -2876,11 +2909,13 @@ def _label_yn(m):
             yn = True
         else:
             return m.group(0)
-    return f"{m.group('pre')}{'not ' if yn else ''}{m.group('label')}"
+    return f"{m.group('pre')}{_MARK}{'not ' if yn else ''}{m.group('label')}"
 
 
 _SEG_SENT = re.compile(r"[.!?](?=\s|$)|\n|\|")
-_SEG_SPLIT = re.compile(r"\s*(,(?!\d)|;|:|\s(?:and|or|nor|but|while|whereas|although|though|however|yet)\s)\s*", re.I)
+# "yet" joins two clauses ("cheap, yet slow") but not after a negation ("has not yet shipped").
+_SEG_SPLIT = re.compile(r"\s*(,(?!\d)|;|:|\s(?:and|or|nor|but|while|whereas|although|though|however)\s|"
+                        r"(?<!\bnot)(?<!n't)(?<!n’t)(?<!\bnever)(?<!\bno)\syet\s)\s*", re.I)
 _SEG_JOIN = {",", "and", "or", "nor"}
 
 
@@ -2973,20 +3008,47 @@ def _ellipsis_carry(prev, seg):
     return _claim_words(" ".join(pred))
 
 
+_NEGATOR_TOK = re.compile(r"(?i)^(?:not|never|no|cannot|without|lacks?|lacked)$|n['’]t$")
+
+
+def _verb_object(seg, full):
+    """(key, subject) of a negated clause: the key is its verb and object, the words after the
+    negator ("The app does not support SSO" is "support sso"), or for an elliptic one the words it
+    takes from the clause before ("members cannot" after "Admins can export reports" is "export
+    report"). The --allow-drop flag that clears the claim is this key."""
+    toks = [w.replace("’", "'") for w in _ELL_TOK.findall(seg)]
+    at = next((i for i, w in enumerate(toks) if _NEGATOR_TOK.search(w)), None)
+    if at is None:
+        return _row_key(seg), ""
+    subj = " ".join(w for w in toks[:at] if _claim_words(w))
+    pred = [w for w in toks[at + 1:] if _claim_words(w)]
+    if not pred:
+        pred = sorted(full - _claim_words(" ".join(toks[:at])))
+    return (_row_key(" ".join(pred)) or _row_key(seg)), _row_key(subj)
+
+
 def _neg_claims(text):
     """[(line_no, need, True, key, shown)] for each clause of text that says a negation of its
     own: its words with the verb and object an elliptic one takes from the clause before. A claim
     of one word says too little to match, and "only" says yes of one subject, so neither counts."""
-    out = []
+    found, subjs = [], {}
     for own, _eff, _neg, seg, no, only, full in _segments(text):
-        if full is None or only or len(full) < 2 or len(own) < 1:
+        if full is None or only or len(full) < 2 or len(own) < 1 or _MARK in seg:
             continue
         if re.search(r"(?i)\bno longer\b|\banymore\b", seg):
             # A change of state ("no longer time out" for a fixed bug) is read by the word counts.
             continue
-        key = _row_key(seg)
-        _CLAIM_NEED[key] = set(full)
-        _CLAIM_SUBJ[key] = set(own)
+        key, subj = _verb_object(seg, full)
+        subjs.setdefault(key, set()).add(subj)
+        found.append((own, seg, no, full, key, subj))
+    out = []
+    for own, seg, no, full, key, subj in found:
+        if len(subjs[key]) > 1:
+            # Two subjects with one verb and object ("Free does not include SSO", "Team does not
+            # include SSO"): each claim is named with its subject too.
+            key = _row_key(subj + " " + key)
+        _CLAIM_NEED.setdefault(key, set()).update(full)
+        _CLAIM_SUBJ[(key, seg)] = set(own)
         out.append((no, full, True, key, seg))
     return out
 
@@ -3021,7 +3083,7 @@ def _claim_flips(before, after):
             pool = min((by_word.get(w, ()) for w in need), key=len) if need else range(len(segs))
             # A negated claim is found by its own subject ("Imports do not" by "imports"), not by a
             # word it took from the clause before.
-            subj = _CLAIM_SUBJ.get(key, need)
+            subj = _CLAIM_SUBJ.get((key, shown), need)
             hits = [segs[i] for i in pool if need <= segs[i][1] and subj & segs[i][0]]
             # "only Pro includes SSO" says yes of Pro and no of every other plan.
             said_neg = [s[2] if not s[5] else (s[2] if need <= s[0] else not s[2]) for s in hits]
@@ -3218,6 +3280,12 @@ def _negation_flips(before, after, kinds=False):
             out.append((stem, f"not {words[stem]} -> {words[stem]} (the negation was dropped)", "dropped"))
         elif pb > pa and na > nb and stem not in scope_b and stem not in fixed:
             out.append((stem, f"{words[stem]} -> not {words[stem]} (a negation was added)", "added"))
+    # A word flip that negated claims turned explain is reported claim by claim, by verb and
+    # object: "does not support SSO" and "does not support SCIM" turned are two flips, each with
+    # its own flag, not one "support".
+    claims = _claim_flips(raw_b, raw_a)
+    covered = set().union(*(_CLAIM_NEED[c[0]] for c in claims if c[0] in _CLAIM_NEED)) if claims else set()
+    out = [x for x in out if x[0] not in covered]
     # A negation traded between two clauses keeps every count: read each clause by its subject.
     flagged = {x[0] for x in out}
     for stem, _at, msg, kind in _cell_flips(raw_b, raw_a):
@@ -3225,12 +3293,12 @@ def _negation_flips(before, after, kinds=False):
             out.append((stem, msg, kind))
             flagged.add(stem)
     # A yes/no answer (a cell, a question's "No") the other text says the other way.
-    for stem, _no, msg, kind in _claim_flips(raw_b, raw_a):
+    for stem, _no, msg, kind in claims:
         if stem not in flagged and not _CLAIM_NEED.get(stem, set()) & flagged:
             out.append((stem, msg, kind))
             flagged.add(stem)
     for stem, _no, msg, kind in _negation_trades(before, after):
-        if stem not in flagged:
+        if stem not in flagged and stem not in covered:
             out.append((stem, msg, kind))
     # A subject negation is kept when the other text negates any word of its clause, and flipped
     # when the other text states one of its words more often, with none of them negated.
@@ -3257,6 +3325,10 @@ def _negated_stems(counts, subjs):
     return {s for s, (n, _p) in counts.items() if n} | {s for *_x, stems in subjs for s in stems}
 
 
+def _stems_of(text):
+    return " ".join(_stem(w) for w in _row_key(re.sub(r"^\s*not\s+", "", text, flags=re.I)).split())
+
+
 def negation_waived(stem, allow):
     """The --allow-drop token that waives a negation on this stem: the word in any form
     ("support", "supported", "not support"), or the whole report line."""
@@ -3264,11 +3336,11 @@ def negation_waived(stem, allow):
         t = re.sub(r"^not\s+", "", tok.strip().lower())
         if t == stem or (t and " " not in t and _stem(t) == stem):
             return tok
-        if stem in _CLAIM_NEED and _row_key(tok) == stem:
-            return tok
-    for s in _CLAIM_NEED.get(stem, ()):
-        tok = negation_waived(s, allow)
-        if tok:
+        if stem in _CLAIM_NEED and set(_stems_of(tok).split()) and \
+                set(_stems_of(tok).split()) <= set(_stems_of(stem).split()):
+            # A negated claim is cleared by its verb and object ("support sso") or a word of them
+            # ("support" clears every "does not support ..." turned, and each is listed as
+            # dropped on purpose); never by a word of its subject or of another claim.
             return tok
     return None
 
@@ -3276,7 +3348,10 @@ def negation_waived(stem, allow):
 def _neg_token(stem, msg):
     """The shortest --allow-drop token that waives a negation reported as msg: a word of the
     report that negation_waived reads as its stem ("apply" for "not apply -> applies"), else the
-    stem itself."""
+    stem itself. A negated claim's token is its verb and object ("support sso"), so each claim
+    turned prints a flag of its own."""
+    if stem in _CLAIM_NEED and " " in stem:
+        return stem
     for w in _NEG_WORD.findall(msg):
         for c in (w.lower(), re.sub(r"[^a-z]", "", w.lower())):
             if c and c != "not" and negation_waived(stem, (c,)):
@@ -3558,7 +3633,8 @@ _LIST_ROW = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P<l
                        r"[ \t]*:[ \t]+(?P<val>\S[^\n]*?)[ \t]*$")
 # "Data residency in EU: Yes" on a line of its own reads as the "- " list line does.
 _LABEL_LINE = re.compile(r"^[ \t]*(?P<label>[A-Za-z][^:|()\n.!?]{0,59}?)[ \t]*:[ \t]+(?P<val>[^\s:][^\n:]*?)[ \t]*$")
-_LABEL_PIECE = re.compile(r"(?<=[.;])(?=[ \t]+[A-Za-z][^:|()\n.!?]{0,59}:[ \t])")
+# Any stop that can sit between two "Label: value" pieces on one line: ".", ";", ",", "!", "?".
+_LABEL_PIECE = re.compile(r"(?<=[.;,!?])(?=[ \t]+[A-Za-z][^:|()\n.!?]{0,59}:[ \t])")
 # A token with letters then a digit names a value of its own: "P0", "Sev3", "p95", "E5", "v2".
 _CODE_TOK = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{1,6}[0-9][A-Za-z0-9.]*(?![A-Za-z0-9])")
 
@@ -3629,15 +3705,19 @@ def labelled_rows(text):
             i = j
             continue
         m = _LIST_ROW.match(lines[i])
-        if m and _row_key(m.group("label")):
+        pieces = _LABEL_PIECE.split(lines[i]) if ":" in lines[i] else []
+        if m and _row_key(m.group("label")) and len(pieces) < 2:
             entries.append((_row_key(m.group("label")), "", m.group("label").strip(), [("", m.group("val"))],
                             starts[i], {}))
-        elif ":" in lines[i]:
-            # "Data residency in EU: Yes", or "Cloud: SOC 2 audited. Self-hosted: not audited.":
-            # each "Label: value" piece of a line reads as a "- Label: value" line does.
+        elif pieces:
+            # "Data residency in EU: Yes", "Cloud: SOC 2 audited. Self-hosted: not audited.", or
+            # "- SSO: Yes, SCIM: No": each "Label: value" piece of a line, after any stop, reads as a
+            # "- Label: value" line does.
             off = 0
-            for piece in _LABEL_PIECE.split(lines[i]):
-                m = _LABEL_LINE.match(piece.rstrip(" \t.;"))
+            if m:
+                pieces[0] = " " * (m.start("label")) + pieces[0][m.start("label"):]
+            for piece in pieces:
+                m = _LABEL_LINE.match(piece.rstrip(" \t.;,!?"))
                 if m and _row_key(m.group("label")):
                     entries.append((_row_key(m.group("label")), "", m.group("label").strip(),
                                     [("", m.group("val"))], starts[i] + off, {}))
@@ -3818,7 +3898,8 @@ def row_changes(before, after):
             # Another value of a kind the cell held, or the very value another row held in this
             # column ("| Free | $0 |" now "| Free | Custom |", Enterprise's): a changed fact. A
             # cell reworded in place, its values kept, is not.
-            if held.get(col, {}).get(_row_key(av), set()) - {k} or _facts_differ(_cell_facts(bv), _cell_facts(av)):
+            if held.get(col, {}).get(_row_key(av), set()) - {k} or _facts_differ(_cell_facts(bv), _cell_facts(av)) \
+                    or _short_value_changed(bv, av):
                 out.append((label, bv, av, astart))
                 hit = True
         if not hit:
@@ -3826,6 +3907,15 @@ def row_changes(before, after):
             if _traded_in_row(bcols, acols, heads, _ah):
                 out.append((name, " ; ".join(v for _c, v in bcols), " ; ".join(v for _c, v in acols), astart))
     return out
+
+
+def _short_value_changed(bv, av):
+    """A short value of words alone, a status or a state ("Status: Blocked" now "Status: On
+    track"), swapped for one that shares none of its words. A longer cell reworded is not."""
+    bw, aw = re.findall(r"[A-Za-z]+", bv.lower()), re.findall(r"[A-Za-z]+", av.lower())
+    if not bw or not aw or len(bw) > 3 or len(aw) > 3 or re.search(r"\d", bv + av):
+        return False
+    return not ({_stem(w) for w in bw} & {_stem(w) for w in aw})
 
 
 def lost_rows(before, after):
@@ -4350,6 +4440,17 @@ def _neg_new(new, no, msg, line, stem):
     _NEG_TOKENS[msg] = _neg_token(stem, msg)
 
 
+def _joined_name(item, raw):
+    """A product name joined from words one source sentence says apart: "Android SDK" from "The
+    SDK has not been released for Android". It needs an all-caps word (SDK, API, CLI), so two
+    people's names in one sentence never make a third."""
+    words = item.split()
+    if len(words) < 2 or not any(len(w) >= 2 and w.isupper() and w.isalpha() for w in words):
+        return False
+    return any(all(re.search(r"(?<![\w-])" + re.escape(w) + r"(?![\w-])", sent) for w in words)
+               for sent in re.split(r"(?<=[.!?])\s+|\n", raw))
+
+
 def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     """[(line_no, kind, item, line_text)] for every fact in the rewrite that no source holds:
     a number, date, name, quote, id or link no source has; a number whose noun the sources pair
@@ -4400,6 +4501,8 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
                 _weekday(key) is not None and any(srcs.has_text(w) for w in WEEKDAYS[_weekday(key)]))
         else:
             ok = srcs.has_text(key)
+            if not ok and kind == "name" and _joined_name(item, srcs.raw):
+                ok = True
         if not ok and kind in ("number", "percent") and _number_waived(item, allow):
             ok = True
         if not ok:
@@ -4465,9 +4568,11 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
         elif stem not in seen and not negation_waived(stem, allow):
             _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
             seen.add(stem)
+    # A word whose flip turned negated claims explain is reported claim by claim, at the end.
+    covered = set().union(*(_CLAIM_NEED[s] for s, _no, _m in neg_claims)) if neg_claims else set()
     # A negation the sources say of one subject, moved to another (see _negation_trades).
     for stem, no, msg, _kind in _negation_trades(srcs.pol_raw, rewrite):
-        if not negation_waived(stem, allow):
+        if stem not in covered and not negation_waived(stem, allow):
             _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem)
             seen.add(stem)
     rneg = _negated_stems(counts, subjs)
@@ -4492,7 +4597,8 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     rscope = _neg_scope(rewrite)
     for (no, stem, w, neg) in scanned:
         sn, sp = srcs.polarity.get(stem, [0, 0])
-        if stem in seen or negation_waived(stem, allow) or (stem in rscope if not neg else stem in srcs.neg_scope):
+        if stem in seen or stem in covered or negation_waived(stem, allow) or \
+                (stem in rscope if not neg else stem in srcs.neg_scope):
             continue
         if not neg and sn and not sp:
             _neg_new(new, no, f"{w} (every source negates it)", lines[no - 1], stem)

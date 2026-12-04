@@ -21,7 +21,7 @@ import sys
 import time
 from contextlib import contextmanager
 
-SEND_TOOLS = r"(?i)^mcp__(?!.*(?:^|_)(?:get|list|read|search|fetch|find|query)_).*(send|post|reply|publish|comment|message)"
+SEND_TOOLS = r"(?i)^mcp__(?!(?:.*__)?(?:[a-z0-9]+[_-])?(?:get|list|read|search|fetch|find|query)[_-]).*(send|post|reply|publish|comment|message|forward|canvas)"
 
 DEFAULTS = {
     # Scoring and lint limits.

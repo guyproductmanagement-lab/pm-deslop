@@ -361,6 +361,36 @@ class ClipboardClass(T.TempDir, unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertFalse(self.pre(cmd), cmd)
 
+    def test_copies_by_device_folder_and_path_shape_are_held(self):
+        """tee, cp and dd to /dev/clipboard; env, nohup and time before clip; the .NET clipboard;
+        a path with spaces, quoted or escaped; a file read after cd, pushd or Set-Location; a path
+        through $PWD or $HOME. A folder or variable the hook cannot follow is denied too."""
+        import os  # noqa: PLC0415
+        from unittest import mock  # noqa: PLC0415
+        self.write("draft.md", UNCHECKED)
+        self.write("docs/inner.md", UNCHECKED)
+        self.write("My Drafts/note.md", UNCHECKED)
+        self.write("home/h.md", UNCHECKED)
+        spaced = str(self.tmp / "My Drafts" / "note.md").replace("\\", "/")
+        held = ["cat draft.md | tee /dev/clipboard >/dev/null", "cp draft.md /dev/clipboard",
+                "dd if=draft.md of=/dev/clipboard", "env clip < draft.md", "nohup clip < draft.md",
+                "time clip < draft.md",
+                "powershell -c \"[Windows.Forms.Clipboard]::SetText((Get-Content draft.md -Raw))\"",
+                f"cat \"{spaced}\" | clip", "clip < 'My Drafts/note.md'", "cat My\\ Drafts/note.md | clip",
+                "cd docs && cat inner.md | clip", "cd docs; clip < inner.md", "pushd docs && clip < inner.md",
+                "Set-Location docs; Get-Content inner.md | Set-Clipboard", "clip < \"$PWD/draft.md\"",
+                "cat $HOME/h.md | clip", "cat ~/h.md | clip",
+                "cd $SOMEWHERE && cat inner.md | clip", "cat $DIR/inner.md | clip"]
+        with mock.patch.dict(os.environ, {"HOME": str(self.tmp / "home"), "USERPROFILE": str(self.tmp / "home")}):
+            for cmd in held:
+                with self.subTest(cmd=cmd):
+                    self.assertTrue(self.pre(cmd), cmd)
+        # A folder change that leaves the file elsewhere, and data files, pass.
+        self.write("docs/data.csv", "a,b\n")
+        for cmd in ("cd docs && cat data.csv | clip", "cd docs && cat ../missing.txt | clip"):
+            with self.subTest(cmd=cmd):
+                self.assertFalse(self.pre(cmd), cmd)
+
     def test_non_prose_files_pass(self):
         body = (UNCHECKED + "\n") * 3
         for name in ("build.log", "out.csv", "data.json", "trace.out", "report.xml", "notes"):
@@ -530,10 +560,20 @@ class ShellFilter(T.TempDir, unittest.TestCase):
                 f"(clip < {note})", f"cat {note} > /dev/clipboard", f"cat {note} | \"clip\"",
                 f"cat {note} | /c/Windows/System32/clip.exe", f"cat {note} | 'clip.exe'",
                 f"powershell -c \"Get-Content {note} | Set-Clipboard\"",
-                f"pwsh -Command 'Get-Content {note} | scb'", f"bash -c 'cat {note} | clip'"]
+                f"pwsh -Command 'Get-Content {note} | scb'", f"bash -c 'cat {note} | clip'",
+                # tee, cp and dd to the device, a command before clip, the .NET clipboard, paths with
+                # spaces, a folder change and $PWD.
+                f"cat {note} | tee /dev/clipboard", f"cp {note} /dev/clipboard", f"dd if={note} of=/dev/clipboard",
+                f"env clip < {note}", f"nohup clip < {note}",
+                f"powershell -c \"[Windows.Forms.Clipboard]::SetText((Get-Content {note} -Raw))\"",
+                "clip < 'My Drafts/note.md'", "cat My\\ Drafts/note.md | clip", "cd docs && cat inner.md | clip",
+                "Set-Location docs; Get-Content inner.md | Set-Clipboard", "clip < \"$PWD/note.md\""]
+        self.write("My Drafts/note.md", UNCHECKED)
+        self.write("docs/inner.md", UNCHECKED)
         out = [({"tool_name": t, "tool_input": {"command": c}}, {}) for c in cmds for t in ("Bash", "PowerShell")]
         for tool in ("mcp__slack__send_message", "mcp__chat__postMessage", "mcp__gh__add_issue_comment",
-                     "mcp__mail__reply_all", "mcp__blog__publish_post", "MCP__X__SEND", "mcp__a__message"):
+                     "mcp__mail__reply_all", "mcp__blog__publish_post", "MCP__X__SEND", "mcp__a__message",
+                     "mcp__mail__forward", "mcp__slack__slack_add_list_comment", "mcp__slack__slack_create_canvas"):
             out.append(({"tool_name": tool, "tool_input": {"channel": "C1", "text": body}}, {}))
             out.append(({"tool_name": tool, "tool_input": {"text": "Done. [NEED SPECIFIC: the date]"}}, {}))
         # A nested "tool_name" set before the real one, and odd spacing.

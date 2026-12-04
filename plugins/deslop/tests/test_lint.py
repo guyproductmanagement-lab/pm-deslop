@@ -678,5 +678,29 @@ class Speed(unittest.TestCase):
                 self.assertLess(time.perf_counter() - t, self.BOUND)
 
 
+class NotXItsY(unittest.TestCase):
+    """The 'not X, it's Y' frame in every shape is a negative-parallelism warning; a factual
+    contrast a PM writes is not."""
+
+    HITS = ["It's not a tool, it's a mindset.", "This isn't about speed. It's about trust.",
+            "It's not just a feature, it's a platform.", "We don't sell software; we sell outcomes.",
+            "Not a bug. A feature.", "The problem isn't the price. The problem is the onboarding.",
+            "It wasn't luck, it was preparation.", "This is not a dashboard. This is a command center.",
+            "They weren't customers \u2014 they were partners.", "Less talk, more action.", "Outcomes, not features."]
+    CONTROLS = ["We don't support SAML; we support SCIM.", "Free doesn't include SSO; Pro does.",
+                "It's not available in EU, only in US.", "We don't ship on Fridays; we ship on Tuesdays.",
+                "It isn't in the Q3 plan, it is in Q4.", "This is not the 2.1 release. This is 2.2.",
+                "Not a problem. The fix ships Monday.", "Uses less memory, more CPU.",
+                "The export is not ready. The import is ready.", "We didn't miss the deadline; we moved it to May 3."]
+
+    def test_every_shape_warns_and_factual_contrasts_do_not(self):
+        for line in self.HITS:
+            with self.subTest(line=line):
+                self.assertIn("negative-parallelism", fired(line))
+        for line in self.CONTROLS:
+            with self.subTest(line=line):
+                self.assertNotIn("negative-parallelism", fired(line))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

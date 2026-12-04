@@ -39,7 +39,7 @@
       "title": "Tools that send",
       "description": "Regex over MCP tool names that the gate treats as a send. The hook sees only Bash, PowerShell and mcp__ tools.",
       "required": false,
-      "default": "(?i)^mcp__(?!.*(?:^|_)(?:get|list|read|search|fetch|find|query)_).*(send|post|reply|publish|comment|message)"
+      "default": "(?i)^mcp__(?!(?:.*__)?(?:[a-z0-9]+[_-])?(?:get|list|read|search|fetch|find|query)[_-]).*(send|post|reply|publish|comment|message|forward|canvas)"
     },
     "gate_paths": {
       "type": "string",
