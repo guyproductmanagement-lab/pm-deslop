@@ -986,9 +986,12 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
             lines.append("REJECTED: the cut changed a fact: it added a negation. Take it out, or "
                          "if the change is wanted, rerun with --allow-drop WORD and say so.")
         if lost_names:
+            # A flag for "Oakline Partners" also waives "Oakline" and "Partners", so only the
+            # longest name of an overlapping set gets one.
+            outer = [v for v in lost_names if not any(_inside(v, o) for o in lost_names)]
             lines.append("If a LOST name is no fact (slop the linter flagged, or an ordinary word "
                          "capitalised for its place), do not put it back: rerun with "
-                         + " ".join(f'--allow-drop "{v}"' for v in lost_names[:3]) + ", one flag per word, and "
+                         + " ".join(f'--allow-drop "{v}"' for v in outer[:3]) + ", one flag per name, and "
                          "tell the reader what you dropped.")
         return False, 1, lines
     if grew:

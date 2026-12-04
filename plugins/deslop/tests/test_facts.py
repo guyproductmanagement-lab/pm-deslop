@@ -62,7 +62,15 @@ class Verify(unittest.TestCase):
         before = "The work by Northwind Ops and Globex Retail is done."
         ok, rc, lines = F.verify(before, "The work is done.")
         hint = next(x for x in lines if "--allow-drop" in x)
-        self.assertIn('--allow-drop "Globex Retail" --allow-drop', hint)
+        self.assertIn('--allow-drop "Globex Retail" --allow-drop "Northwind Ops", one flag per name', hint)
+        # Only the longest of an overlapping set: "Oakline Partners" also waives its two words.
+        ok, rc, lines = F.verify("The audit by Oakline Partners is done.", "The audit is done.")
+        hint = next(x for x in lines if "--allow-drop" in x)
+        self.assertIn('--allow-drop "Oakline Partners",', hint)
+        self.assertNotIn('"Oakline" ', hint)
+        self.assertNotIn('"Partners"', hint)
+        self.assertTrue(F.verify("The audit by Oakline Partners is done.", "The audit is done.",
+                                 allow_drop=("Oakline Partners",))[0])
 
     def test_floor_and_grew(self):
         ok, rc, lines = F.verify(BEFORE, BEFORE.replace("very carefully", "carefully"), floor=15)
