@@ -278,6 +278,8 @@ class Cli(T.TempDir, unittest.TestCase):
         data = json.loads(r.stdout)
         self.assertEqual({f["rule"] for f in data["files"][0]["findings"]}, {"chatbot-opener", "intensifier"})
         self.assertEqual(data["summary"]["errors"], 1)
+        manifest = json.loads((T.PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["version"], manifest["version"])
 
     def test_fix_stdin_and_file(self):
         r = T.run(["fix", "-"], stdin="We utilize it in order to win.\n", store=self.store)

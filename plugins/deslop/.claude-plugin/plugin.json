@@ -1,6 +1,6 @@
 {
   "name": "deslop",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Cut AI voice from text without losing a fact. Lints and scores prose 0 to 100 against a rule file you can extend, fixes the safe swaps, checks that no fact was lost or invented in a rewrite, flags one thing called by two names, and learns from your corrections. An opt-in gate blocks a send or the end of a turn until the exact text has a passing receipt.",
   "author": {
     "name": "guyproductmanagement-lab"

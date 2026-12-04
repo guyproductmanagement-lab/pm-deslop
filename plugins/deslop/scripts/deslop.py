@@ -38,7 +38,17 @@ sys.path.insert(0, str(HERE))
 import deslop_config as C  # noqa: E402
 import deslop_lint as L  # noqa: E402
 
-VERSION = "0.2.0"
+
+
+def _version():
+    """The plugin's version, from plugin.json, so the CLI and the plugin never disagree."""
+    try:
+        return json.loads((HERE.parent / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+    except (OSError, ValueError, KeyError):
+        return "unknown"
+
+
+VERSION = _version()
 CODE_EXT = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".jsonl", ".sql",
             ".yaml", ".yml", ".toml", ".sh", ".bash", ".ps1", ".css", ".scss", ".go", ".rs",
             ".java", ".c", ".h", ".cpp", ".rb", ".php", ".lock", ".xml", ".csv"}
