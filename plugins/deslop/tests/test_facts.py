@@ -1040,5 +1040,34 @@ class Cli(T.TempDir, unittest.TestCase):
                     self.assertIn("--help lists every command", r.stdout)
 
 
+class FlagsAndLines(unittest.TestCase):
+    """A flag clears the row it names and no other; a row warning points at the row's own line."""
+
+    def test_a_flag_clears_only_the_row_it_names(self):
+        b = "| Feature | Team |\n| --- | --- |\n| Custom domains | No |\n| Custom roles | No |\n"
+        a = b.replace("domains | No", "domains | Yes").replace("roles | No", "roles | Yes")
+        _ok, rc, lines = F.verify(b, a, floor=0)
+        self.assertEqual(rc, 1)
+        text = "\n".join(lines)
+        self.assertIn('--allow-drop "custom domains" --allow-drop "custom roles"', text)
+        # A word both labels share clears neither; one full label clears that row only.
+        self.assertEqual(F.verify(b, a, floor=0, allow_drop=("custom",))[1], 1)
+        _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("custom domains",))
+        self.assertEqual(rc, 1)
+        lost = "\n".join(lines).split("DROPPED ON PURPOSE")
+        self.assertIn("Custom roles", lost[0])
+        self.assertNotIn("Custom domains", lost[0])
+        self.assertIn("Custom domains", lost[1])
+        self.assertNotEqual(F.verify(b, a, floor=0, allow_drop=("custom domains", "custom roles"))[1], 1)
+
+    def test_a_row_warning_names_the_rows_own_line(self):
+        b = "\n".join(f"- Feature {i}: Q{1 + i % 4} 2027" for i in range(1, 20))
+        a = b.replace("- Feature 15: Q4 2027", "- Feature 15: Q1 2028")
+        self.assertIn("line 15  row: Feature 15", "\n".join(F.verify(b, a, floor=0)[2]))
+        b = "| Item | When |\n| --- | --- |\n" + "\n".join(f"| F{i} | Q{1 + i % 4} 2027 |" for i in range(1, 20))
+        a = b.replace("| F15 | Q4 2027 |", "| F15 | Q1 2028 |")
+        self.assertIn("line 17  row: F15", "\n".join(F.verify(b, a, floor=0)[2]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

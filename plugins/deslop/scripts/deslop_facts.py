@@ -659,6 +659,14 @@ NOT_COUNTED = {"so", "too", "each", "apiece", "total", "later", "ago", "earlier"
                "around", "through", "during"}
 # Spellings of one thing counted.
 SAME_COUNT = {"people": "person", "persons": "person", "percentag": "point"}
+# "of us-east-1 traffic", "of eu-west traffic": a region or code between "of" and the noun.
+_OF_CODE = re.compile(r"[ \t]*(?:(?:the|our|their|its|your)[ \t]+)?[a-z]{2,}(?:-[a-z0-9]+)+(?=[ \t]+[A-Za-z])")
+_DIR_PAST = {"rose", "risen", "grew", "grown", "fell", "fallen", "shrank", "shrunk", "slid", "cut"}
+
+
+def _dir_verb(w):
+    """A direction verb said after a value counts nothing: "$35 increased conversion"."""
+    return w in _DIR_VERB and (w.endswith("ed") or w in _DIR_PAST)
 _OF_DET = {"the", "our", "their", "its", "your", "my", "his", "her", "these", "those", "all"}
 _HEAD_RUN = re.compile(r"[ \t]+([A-Za-z][A-Za-z'’ \t-]*)")
 _HYPHEN_HEAD = re.compile(r"-([A-Za-z]{2,})\b")
@@ -676,6 +684,7 @@ ORDINAL_WORDS = {w: i for i, w in enumerate(
 ORDINAL_WORD = re.compile(r"\b(" + "|".join(ORDINAL_WORDS) + r")\b", re.I)
 # "One customer" counts one customer; "no one", "the one" and "one of them" count nothing.
 ONE = re.compile(r"\b(one)\b", re.I)
+_ONE_OF = re.compile(r"(?i)[ \t]+of[ \t]+(?:the|our|their|its|your|my|his|her|these|those)[ \t]+[A-Za-z]")
 _ONE_NOT = {"no", "any", "some", "every", "each", "the", "this", "that", "which", "anyone", "someone"}
 
 
@@ -744,6 +753,11 @@ def _head_words(text, pos):
     toks = run.group(1).split()
     if toks and toks[0].lower() == "of":
         toks = toks[1:]
+        code = _OF_CODE.match(text, run.start(1) + 2)
+        if code:
+            # "5% of us-east-1 traffic": the region is where; the noun is "traffic".
+            nxt = _HEAD_RUN.match(text, code.end(), code.end() + 120)
+            toks = nxt.group(1).split() if nxt else []
         if toks and toks[0].lower() in ("them", "us", "those", "these"):
             return ()      # "32 of them said": the noun is the one said before
         while toks and toks[0].lower() in _OF_DET:
@@ -755,7 +769,7 @@ def _head_words(text, pos):
         t = t.strip("-'’")
         lt = t.lower()
         if not t or _stop_word(lt) or len(out) >= HEAD_WORDS or lt in VERB_AFTER or lt in _CMP_DOWN or \
-                lt in _CMP_UP or \
+                lt in _CMP_UP or _dir_verb(lt) or \
                 (money and (lt in VERB_AFTER_VALUE or (lt in _DIR_NOUN and text[pos - 1:pos] == "%"))):
             break
         # "$49 monthly" counts no "monthly": it is the rate (see _rate); in "99.95% monthly uptime"
@@ -891,6 +905,7 @@ DIR_DOWN = {"down", "fell", "fallen", "fall", "falls", "dropped", "drop", "drops
 # "improved by 40%" is not "worsened by 40%", but either may be "fell 40%" (latency): a second
 # pair of directions, checked only against each other.
 DIR_BETTER = {"improved", "improves", "improve", "better"}
+_DIR_VERB = DIR_UP | DIR_DOWN
 DIR_WORSE = {"worsened", "worsens", "worsen", "regressed", "degraded", "worse"}
 _CMP3 = {("no", "more", "than"): "le", ("not", "more", "than"): "le", ("no", "less", "than"): "ge",
          ("no", "fewer", "than"): "ge"}
@@ -1273,9 +1288,12 @@ def _blanked_facts(text):
 # "Tickets: 340 in April, 410 in May" is two, "Owner: Dana, due May 4" is one. The words of a
 # clause include its other facts as written ("Q1", "2026", "p99", "v1", "4.2", "tier 1"), since
 # they often say what a value is about.
-_CLAUSE_END = re.compile(r"[.!?;](?=\s|$)|[\n|]|\b(?:and|but|while|whereas|versus|vs\.?|against|"
+# A colon before a new clause ("need no change: the SDK already paginates") ends one too.
+_CLAUSE_END = re.compile(r"[.!?;](?=\s|$)|:(?=[ \t]+(?:the|a|an|it|we|they|this|that|these|those|our|your)\s)|"
+                         r"[\n|]|\b(?:and|but|while|whereas|versus|vs\.?|against|"
                          r"compared (?:to|with))(?=\W|$)", re.I)
-_ROW_END = re.compile(r"[.!?;](?=\s|$)|\n|\b(?:and|but|while|whereas|versus|vs\.?|against|"
+_ROW_END = re.compile(r"[.!?;](?=\s|$)|:(?=[ \t]+(?:the|a|an|it|we|they|this|that|these|those|our|your)\s)|"
+                      r"\n|\b(?:and|but|while|whereas|versus|vs\.?|against|"
                       r"compared (?:to|with))(?=\W|$)", re.I)
 _CTX_TOK = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:\.\d+)*|\d+(?:[.,]\d+)*")
 _SOFT_END = re.compile(r",(?=\s)")
@@ -1506,6 +1524,8 @@ def _number_occurrences(text, after=False):
         prev = _WORDS.findall(text[max(0, m.start() - 20):m.start()])
         if prev and prev[-1].lower() in _ONE_NOT:
             continue
+        if _ONE_OF.match(text, m.end()):
+            continue    # "one of our identity servers" is "an identity server": no count
         if not _head_words(text, m.end()):
             continue
         add(m.start(), m.end(), "1", "", None, False, False, m.group(0))
@@ -2738,16 +2758,30 @@ _LABEL_YN = re.compile(r"(?m)(?P<pre>^[ \t]*|[.!?;][ \t]+)(?P<label>[A-Za-z][\w'
                        r"[ \t]*(?=[.;,!]|$)")
 
 
+_NT_FORM = re.compile(r"(?i)\b(?:(ca)|(wo)|(\w+?))n['\u2019]t\b")
+
+
 def _claim_words(text):
+    # "doesn't" is "does not", so neither half is a word of the claim.
+    text = _NT_FORM.sub(lambda m: "can not" if m.group(1) else "will not" if m.group(2) else m.group(3) + " not", text)
+    # A short code in capitals ("US", "IT") is a name, not the pronoun it spells; "see" is a verb
+    # of a claim here ("cannot see payroll"), not a pointer to a reference.
     return {_stem(w) for w in _CLAIM_WORD.findall(text)
-            if len(w) >= 2 and w.lower() not in _CLAIM_STOP and not _is_negator(w)}
+            if len(w) >= 2 and (w.lower() not in _CLAIM_STOP or (w.isupper() and w.lower() in _PRONOUNS)
+                                or w.lower() == "see")
+            and not _is_negator(w)}
 
 
 def _claim_key(label):
-    """The stem an --allow-drop token waives a claim by: the first word of its row label, as a
-    turned yes/no cell is keyed (see _cell_flips)."""
-    first = label.split()[0] if label.split() else label
-    return _stem(re.sub(r"[^A-Za-z]", "", first).lower() or label.lower())
+    """The --allow-drop token that waives a claim: its whole row label, folded ("custom
+    domains"), so the flag names the one row it clears and no other row that shares a word."""
+    return _row_key(label) or label.lower()
+
+
+_KEEP_FROM = re.compile(r"(?i)(\b(?:stops?|stopped|stopping|prevents?|prevented|preventing|keeps?|kept|"
+                        r"keeping|blocks?|blocked|blocking)\b(?:[ \t]+[\w'\u2019-]+){0,4}?[ \t]+from[ \t]+)"
+                        r"([A-Za-z]+ing\b)")
+_NEED_NO = re.compile(r"(?i)\b(needs?|needed|requires?|required)[ \t]+no[ \t]+")
 
 
 @_once
@@ -2757,7 +2791,11 @@ def _pol_read(text):
     a "- Item: No" or "Item: No" line is said "not Item", and each piece of a "- Item: value" line
     is said with its item ("- Starter: no API access" is "Starter no API access"), so a negation
     traded between two list lines is read by its subject. Claims: [(line_no, need, neg, key,
-    shown)], need the stems the claim's words must be found by in the other text."""
+    shown)], need the stems the claim's words must be found by in the other text. A verb that
+    keeps a thing from happening says "not" of it ("stops this from recurring" is "this does
+    not recur"), and "need no change" is "do not need to change"."""
+    text = _KEEP_FROM.sub(lambda m: m.group(1) + "not " + m.group(2), text)
+    text = _NEED_NO.sub(lambda m: "do not " + m.group(1) + " any ", text)
     claims = []
     if "|" not in text and ":" not in text and "?" not in text:
         return text, claims
@@ -2842,7 +2880,7 @@ def _label_yn(m):
 
 
 _SEG_SENT = re.compile(r"[.!?](?=\s|$)|\n|\|")
-_SEG_SPLIT = re.compile(r"\s*(,|;|:|\s(?:and|or|nor|but|while|whereas|although|though|however|yet)\s)\s*", re.I)
+_SEG_SPLIT = re.compile(r"\s*(,(?!\d)|;|:|\s(?:and|or|nor|but|while|whereas|although|though|however|yet)\s)\s*", re.I)
 _SEG_JOIN = {",", "and", "or", "nor"}
 
 
@@ -2851,6 +2889,9 @@ def _seg_neg(seg):
     privative ("lacks", "without"), an un- or non- word, "fails to", or a subject negator."""
     scanned, subj = _scan(seg)
     if subj or any(neg for *_x, neg in scanned):
+        return True
+    if any(w.lower() in FAIL_TO for w in _CLAIM_WORD.findall(seg)):
+        # "Exports fail when ..." says the export does not work, as "fails to export" does.
         return True
     toks = [t.lower() for t in _NEG_WORD.findall(seg)]
     for n, t in enumerate(toks):
@@ -2870,6 +2911,7 @@ def _segments(text):
     custom domains or audit log")."""
     count, claims = _pol_read(text)
     out = []
+    prev = ""
     for no, sent in ((no, s) for no, line in enumerate(count.split("\n"), 1) for s in _SEG_SENT.split(line)):
         parts = _SEG_SPLIT.split(sent)
         first, prev_neg = None, False
@@ -2880,16 +2922,79 @@ def _segments(text):
                 continue
             own = _claim_words(seg)
             neg = _seg_neg(seg)
+            said = neg
             if not neg and sep in _SEG_JOIN and len(own) <= 3 and prev_neg:
                 neg = True
+            # "iOS does not.": the verb and object are the clause before's ("Android supports
+            # offline mode"), so the claim is "iOS supports offline mode", negated.
+            carried = _ellipsis_carry(prev, seg) if said and prev else set()
             if first is None:
                 first = own
             only = re.search(r"(?i)\bonly\b", seg) is not None
-            out.append((frozenset(own), frozenset(own | first), neg, seg, no, only))
+            out.append((frozenset(own), frozenset(own | (carried or first)), neg, seg, no, only,
+                        frozenset(own | carried) if said else None))
             prev_neg = neg
+            prev = seg
     for no, need, neg, _key, shown in claims:
-        out.append((need, need, neg, shown, no, False))
+        out.append((need, need, neg, shown, no, False, None))
     return out
+
+
+_AUX_NEG = {"doesn't": "does", "don't": "do", "didn't": "did", "isn't": "is", "aren't": "are",
+            "wasn't": "was", "weren't": "were", "can't": "can", "cannot": "can", "couldn't": "could",
+            "won't": "will", "wouldn't": "would", "shouldn't": "should", "hasn't": "has",
+            "haven't": "have", "hadn't": "had", "mustn't": "must"}
+_BE = {"is", "are", "was", "were", "be", "been"}
+_ELL_TOK = re.compile(r"[A-Za-z0-9]+(?:['\u2019][A-Za-z]+)?")
+
+
+def _ellipsis_carry(prev, seg):
+    """The stems an elliptic negation takes from the clause before it: "members cannot" after
+    "Admins can export reports" takes "export" and "reports"; "iOS does not" after "Android
+    supports offline mode" takes "supports offline mode". Empty when seg says its own verb or
+    object after the negator ("iOS does not support it" is its own claim)."""
+    toks = [w.replace("\u2019", "'") for w in _ELL_TOK.findall(seg)]
+    low = [w.lower() for w in toks]
+    at = next((i for i, w in enumerate(low) if w in _AUX_NEG or (w in ("not", "never") and i)), None)
+    if at is None:
+        return set()
+    if _claim_words(" ".join(toks[at + 1:])) - {"too", "either", "yet"}:
+        return set()
+    if low[at] in _AUX_NEG:
+        aux, subj = _AUX_NEG[low[at]], toks[:at]
+    else:
+        aux, subj = low[at - 1], toks[:at - 1]
+    if not _claim_words(" ".join(subj)):
+        return set()
+    ptoks = [w.replace("\u2019", "'") for w in _ELL_TOK.findall(prev)]
+    plow = [w.lower() for w in ptoks]
+    j = next((i for i, w in enumerate(plow) if w == aux or (aux in _BE and w in _BE)), None)
+    pred = ptoks[j + 1:] if j is not None and aux not in ("do", "does", "did") else ptoks[len(subj):]
+    return _claim_words(" ".join(pred))
+
+
+def _neg_claims(text):
+    """[(line_no, need, True, key, shown)] for each clause of text that says a negation of its
+    own: its words with the verb and object an elliptic one takes from the clause before. A claim
+    of one word says too little to match, and "only" says yes of one subject, so neither counts."""
+    out = []
+    for own, _eff, _neg, seg, no, only, full in _segments(text):
+        if full is None or only or len(full) < 2 or len(own) < 1:
+            continue
+        if re.search(r"(?i)\bno longer\b|\banymore\b", seg):
+            # A change of state ("no longer time out" for a fixed bug) is read by the word counts.
+            continue
+        key = _row_key(seg)
+        _CLAIM_NEED[key] = set(full)
+        _CLAIM_SUBJ[key] = set(own)
+        out.append((no, full, True, key, seg))
+    return out
+
+
+# The words of each negated claim by its key: --allow-drop with the claim as printed, or with
+# one of its words, waives it.
+_CLAIM_NEED = {}
+_CLAIM_SUBJ = {}
 
 
 def _claim_flips(before, after):
@@ -2899,10 +3004,13 @@ def _claim_flips(before, after):
     if before == after:
         return []
     cb, ca = _pol_claims(before), _pol_claims(after)
-    if not cb and not ca:
+    nb, na = _neg_claims(before), _neg_claims(after)
+    if not (cb or ca or nb or na):
         return []
     out, seen = [], set()
-    for claims, other, side in ((cb, after, "before"), (ca, before, "after")):
+    for claims, other, side in ((cb, after, "before"), (ca, before, "after"), (nb, after, "before"),
+                                (na, before, "after")):
+        what = "a negation turned" if claims is nb or claims is na else "a yes/no answer turned"
         segs = _segments(other)
         by_word = {}
         for i, s in enumerate(segs):
@@ -2911,7 +3019,10 @@ def _claim_flips(before, after):
         for no, need, neg, key, shown in claims:
             # Only the clauses that hold the claim's rarest word are read, not every clause.
             pool = min((by_word.get(w, ()) for w in need), key=len) if need else range(len(segs))
-            hits = [segs[i] for i in pool if need <= segs[i][1] and need & segs[i][0]]
+            # A negated claim is found by its own subject ("Imports do not" by "imports"), not by a
+            # word it took from the clause before.
+            subj = _CLAIM_SUBJ.get(key, need)
+            hits = [segs[i] for i in pool if need <= segs[i][1] and subj & segs[i][0]]
             # "only Pro includes SSO" says yes of Pro and no of every other plan.
             said_neg = [s[2] if not s[5] else (s[2] if need <= s[0] else not s[2]) for s in hits]
             if not hits or neg in said_neg:
@@ -2920,16 +3031,25 @@ def _claim_flips(before, after):
             said = said if len(said) <= 60 else said[:57] + "..."
             if side == "before":
                 kind = "dropped" if neg else "added"
-                msg = f'{shown} -> "{said}" (a yes/no answer turned)'
+                msg = f'{shown} -> "{said}" ({what})'
                 no = hits[0][4]
             else:
                 kind = "added" if neg else "dropped"
-                msg = f'"{said}" -> {shown} (a yes/no answer turned)'
+                msg = f'"{said}" -> {shown} ({what})'
             if (key, kind) in seen:
                 continue
             seen.add((key, kind))
             out.append((key, no, msg, kind))
     return out
+
+
+def _negated_cell(cell, other):
+    """cell says "not" of what other says: "not audited" against "SOC 2 audited"."""
+    m = re.match(r"(?i)\s*(?:not|no|never|without)\s+(.+)", cell)
+    if not m or re.match(r"(?i)\s*(?:not|no|never|without)\b", other):
+        return False
+    rest = _claim_words(m.group(1))
+    return bool(rest) and rest <= _claim_words(other)
 
 
 def _cell_flips(before, after):
@@ -2954,7 +3074,12 @@ def _cell_flips(before, after):
             if col not in adict:
                 continue
             yb, ya = _yes_no(bv), _yes_no(adict[col])
-            if yb is None and ya is None or yb == ya:
+            if yb is None and ya is None:
+                # "not audited" against "SOC 2 audited": the same words with and without a negator.
+                yb, ya = _negated_cell(bv, adict[col]), _negated_cell(adict[col], bv)
+                if not (yb or ya):
+                    continue
+            if yb == ya:
                 continue
             if (yb is None and not bv.strip()) or (ya is None and not adict[col].strip()):
                 continue
@@ -2963,7 +3088,7 @@ def _cell_flips(before, after):
                 continue
             head = heads.get(col, "")
             where = f"{name}, {head}" if head else name
-            stem = _stem(re.sub(r"[^A-Za-z]", "", name.split()[0]).lower() or name.lower())
+            stem = _claim_key(name)
             kind = "dropped" if yb else "added"
             out.append((stem, astart, f"{where}: {bv} -> {adict[col]} (a yes/no cell turned)", kind))
     return out
@@ -3101,7 +3226,7 @@ def _negation_flips(before, after, kinds=False):
             flagged.add(stem)
     # A yes/no answer (a cell, a question's "No") the other text says the other way.
     for stem, _no, msg, kind in _claim_flips(raw_b, raw_a):
-        if stem not in flagged:
+        if stem not in flagged and not _CLAIM_NEED.get(stem, set()) & flagged:
             out.append((stem, msg, kind))
             flagged.add(stem)
     for stem, _no, msg, kind in _negation_trades(before, after):
@@ -3138,6 +3263,12 @@ def negation_waived(stem, allow):
     for tok in allow:
         t = re.sub(r"^not\s+", "", tok.strip().lower())
         if t == stem or (t and " " not in t and _stem(t) == stem):
+            return tok
+        if stem in _CLAIM_NEED and _row_key(tok) == stem:
+            return tok
+    for s in _CLAIM_NEED.get(stem, ()):
+        tok = negation_waived(s, allow)
+        if tok:
             return tok
     return None
 
@@ -3216,8 +3347,10 @@ def moved_lines(moved, text):
         return []
     out = [f"{MOVED_HEAD} ({len(moved)}): a value may have moved to another subject, row or date. "
            "Best effort, with known gaps; this does not block the receipt."]
-    for kind, v in moved[:20]:
-        no = _line_of(text, v)
+    for kind, v, *at in moved[:20]:
+        # A row's line is where its label stands in the text, not the first line holding a word
+        # of it ("Feature 15" is not "Feature 1").
+        no = at[0] if at else _line_of(text, v)
         out.append(f"    {'line ' + str(no) if no else 'line ?'}  {kind}: {v}")
     if len(moved) > 20:
         out.append(f"    ... {len(moved) - 20} more")
@@ -3323,7 +3456,8 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     moved += [("name", v) for v in swapped_names]
     swapped_names = {}
     # A row whose label stands on both sides with another value in it.
-    moved += [("row", v) for v, _r in lost_rows(before, after)]
+    moved += [("row", f"{label}: {bv} (now {av})", after.count(chr(10), 0, at) + 1)
+              for label, bv, av, at in row_changes(before, after)]
     changed_rows = {}
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
@@ -3422,6 +3556,9 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
 _TABLE_SEP = re.compile(r"^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(?:\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$")
 _LIST_ROW = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?(?P<label>[^:|()\n]{1,60}?)"
                        r"[ \t]*:[ \t]+(?P<val>\S[^\n]*?)[ \t]*$")
+# "Data residency in EU: Yes" on a line of its own reads as the "- " list line does.
+_LABEL_LINE = re.compile(r"^[ \t]*(?P<label>[A-Za-z][^:|()\n.!?]{0,59}?)[ \t]*:[ \t]+(?P<val>[^\s:][^\n:]*?)[ \t]*$")
+_LABEL_PIECE = re.compile(r"(?<=[.;])(?=[ \t]+[A-Za-z][^:|()\n.!?]{0,59}:[ \t])")
 # A token with letters then a digit names a value of its own: "P0", "Sev3", "p95", "E5", "v2".
 _CODE_TOK = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{1,6}[0-9][A-Za-z0-9.]*(?![A-Za-z0-9])")
 
@@ -3495,6 +3632,16 @@ def labelled_rows(text):
         if m and _row_key(m.group("label")):
             entries.append((_row_key(m.group("label")), "", m.group("label").strip(), [("", m.group("val"))],
                             starts[i], {}))
+        elif ":" in lines[i]:
+            # "Data residency in EU: Yes", or "Cloud: SOC 2 audited. Self-hosted: not audited.":
+            # each "Label: value" piece of a line reads as a "- Label: value" line does.
+            off = 0
+            for piece in _LABEL_PIECE.split(lines[i]):
+                m = _LABEL_LINE.match(piece.rstrip(" \t.;"))
+                if m and _row_key(m.group("label")):
+                    entries.append((_row_key(m.group("label")), "", m.group("label").strip(),
+                                    [("", m.group("val"))], starts[i] + off, {}))
+                off += len(piece)
         i += 1
     by = {}
     for e in entries:
@@ -3578,6 +3725,14 @@ def _value_pieces(cols, heads):
             vals = [n for n in nums if not (len(nums) > 1 and not n.cur and not n.pct
                                             and re.fullmatch(r"(?:19|20)\d\d", n.val))]
             if len(vals) != 1:
+                if not nums:
+                    # A date or a name: "design on Jan 12", "Lena (payments)".
+                    facts = [f for f in _cell_facts(piece) if f[0] in ("time", "name", "id", "code")]
+                    if len(facts) == 1:
+                        drop = set(str(facts[0][1]).lower().split()) | set(MONTHS) | set(_WEEKDAY_OF)
+                        words = {w for w in re.findall(r"[a-z]+", piece.lower())
+                                 if w not in _PIECE_STOP and w not in drop}
+                        out.append((facts[0], words | hw))
                 continue
             n = vals[0]
             rest = piece.replace(n.shown, " ", 1) if n.shown and n.shown in piece else piece
@@ -3936,7 +4091,7 @@ def _word_unit(text, end):
     w = nxt.group(1).lower()
     if w in UNIT_CANON:
         return UNIT_CANON[w]
-    if w in NOT_UNIT or w in CUR_WORD or w in _PAST_VERB:
+    if w in NOT_UNIT or w in CUR_WORD or w in _PAST_VERB or _dir_verb(w):
         return None
     return _stem(w)
 
@@ -3975,7 +4130,8 @@ def unit_of(m):
         return u
     nxt = m.group("noun")
     if not nxt or m.group("suf") or _stop_word(nxt.lower()) or nxt.lower() in CUR_WORD \
-            or not nxt[:1].isalpha() or nxt.lower() in VERB_AFTER or nxt.lower() in _PAST_VERB:
+            or not nxt[:1].isalpha() or nxt.lower() in VERB_AFTER or nxt.lower() in _PAST_VERB \
+            or _dir_verb(nxt.lower()):
         return None
     return _stem(nxt)
 
@@ -4302,8 +4458,11 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
             _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem)
             seen.add(stem)
     # A yes/no answer a source gives that the rewrite says the other way, or back.
+    neg_claims = []
     for stem, no, msg, _kind in _claim_flips(srcs.raw, raw_rewrite):
-        if stem not in seen and not negation_waived(stem, allow):
+        if stem in _CLAIM_NEED:
+            neg_claims.append((stem, no, msg))
+        elif stem not in seen and not negation_waived(stem, allow):
             _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
             seen.add(stem)
     # A negation the sources say of one subject, moved to another (see _negation_trades).
@@ -4340,6 +4499,13 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
             seen.add(stem)
         elif neg and sp and not sn and stem not in fixed:
             _neg_new(new, no, f"not {w} (no source negates it)", lines[no - 1], stem)
+            seen.add(stem)
+    # A negated claim turned, which no word count shows ("iOS does not" traded to Android, or
+    # "It does not cover macOS" merged into "covers Windows and macOS"): one flag per claim, and
+    # none where a word of it is flagged above already.
+    for stem, no, msg in neg_claims:
+        if not _CLAIM_NEED[stem] & seen and not negation_waived(stem, allow):
+            _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
             seen.add(stem)
     if allow:
         # Every report has a way out: the token as printed, passed to --allow-drop, clears it.

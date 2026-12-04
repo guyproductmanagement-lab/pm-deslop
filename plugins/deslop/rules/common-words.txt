@@ -83,3 +83,6 @@ retention adoption usage engagement activation conversion growth bookings signup
 forecast uptime latency throughput backlog
 ; Finance and board words: "Cash runway is 26 months" opens on an ordinary word
 cash runway burn payroll billings valuation dilution
+; Imperative verbs that open a runbook or support step: "Contact the on-call engineer", "Escalate to SRE"
+contact escalate submit visit refer notify consult verify invite select assign restart
+remind request reset retry rotate revoke disable enable approve attach upload download install

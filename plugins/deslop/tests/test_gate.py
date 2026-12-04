@@ -345,6 +345,22 @@ class ClipboardClass(T.TempDir, unittest.TestCase):
         out = G.hook_pre({"tool_name": tool, "cwd": str(self.tmp), "tool_input": {"command": cmd}}, self.cfg())
         return bool(out) and out["hookSpecificOutput"]["permissionDecision"] == "deny"
 
+    def test_every_shape_of_a_copy_is_held(self):
+        """A subshell, a quoted or full-path clip, the clipboard device and a nested shell copy the
+        file as a plain pipe does; a word "clip" that is no command does not."""
+        note = self.write("note.md", UNCHECKED)
+        for cmd in (f"(clip < {note})", f"cat {note} > /dev/clipboard", f"cat {note} >> /dev/clipboard",
+                    f"cat {note} | \"clip\"", f"cat {note} | 'clip.exe'", f"cat {note} | /c/Windows/System32/clip.exe",
+                    f"cat {note} | C:\\Windows\\System32\\clip.exe", f"$(cat {note} | clip)",
+                    f"powershell -c \"Get-Content {note} | Set-Clipboard\"", f"pwsh -NoProfile -Command 'gc {note} | scb'",
+                    f"bash -c 'cat {note} | pbcopy'", f"cmd /c \"type {note} | clip\""):
+            with self.subTest(cmd=cmd):
+                self.assertTrue(self.pre(cmd), cmd)
+        for cmd in ("git commit -m \"fix clip | clip\"", "echo clip", "ls /dev/clipboard",
+                    f"powershell -c \"Get-Content {note}\""):
+            with self.subTest(cmd=cmd):
+                self.assertFalse(self.pre(cmd), cmd)
+
     def test_non_prose_files_pass(self):
         body = (UNCHECKED + "\n") * 3
         for name in ("build.log", "out.csv", "data.json", "trace.out", "report.xml", "notes"):
@@ -508,7 +524,13 @@ class ShellFilter(T.TempDir, unittest.TestCase):
                 f"cat {note} | xsel -b", f"cat {note} | wl-copy", f"cat <<'EOF' | clip\n{body}\nEOF",
                 f"echo \"{body}\" | clip", f"$t = Get-Content {note}; $t | scb", f"cd /tmp && cat {note}|clip",
                 f"cat {note} | sed 's/a/b/' | clip", f"Set-Clipboard -Value \"{body}\"",
-                f"cp {note} out.md && cat out.md | clip", "cat missing.md | clip"]
+                f"cp {note} out.md && cat out.md | clip", "cat missing.md | clip",
+                # A subshell, a quoted or full-path clip, the Cygwin clipboard device and a nested
+                # shell are copies too.
+                f"(clip < {note})", f"cat {note} > /dev/clipboard", f"cat {note} | \"clip\"",
+                f"cat {note} | /c/Windows/System32/clip.exe", f"cat {note} | 'clip.exe'",
+                f"powershell -c \"Get-Content {note} | Set-Clipboard\"",
+                f"pwsh -Command 'Get-Content {note} | scb'", f"bash -c 'cat {note} | clip'"]
         out = [({"tool_name": t, "tool_input": {"command": c}}, {}) for c in cmds for t in ("Bash", "PowerShell")]
         for tool in ("mcp__slack__send_message", "mcp__chat__postMessage", "mcp__gh__add_issue_comment",
                      "mcp__mail__reply_all", "mcp__blog__publish_post", "MCP__X__SEND", "mcp__a__message"):

@@ -40,7 +40,14 @@ if sys.version_info < (3, 10):
     sys.exit(0 if sys.argv[1:2] == ["hook"] else 2)
 
 # deslop writes only the files you pass to fix and its own store: no __pycache__ beside the scripts.
+# A hook, which starts on every tool call, keeps its compiled scripts in <store>/pycache when the
+# store folder exists, so later hooks skip compiling them.
 sys.dont_write_bytecode = True
+if sys.argv[1:2] == ["hook"]:
+    _store = os.environ.get("DESLOP_HOME") or os.path.join(os.path.expanduser("~"), ".deslop")
+    if os.path.isdir(_store):
+        sys.pycache_prefix = os.path.join(_store, "pycache")
+        sys.dont_write_bytecode = False
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import deslop_config as C  # noqa: E402

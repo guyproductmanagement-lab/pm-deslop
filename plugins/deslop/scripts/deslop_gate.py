@@ -766,9 +766,16 @@ def split_command(cmd):
     return segs
 
 
-# A clipboard command as a command word: the start of a pipeline stage. "clip" or "scb" inside a
-# commit message or a path is not a copy.
-CLIP_STAGE = re.compile(r"(?i)^\s*(?:set-clipboard|scb|clip(?:\.exe)?|pbcopy|xclip|xsel|wl-copy)(?![\w.-])")
+# A clipboard command as a command word: the start of a pipeline stage, in a subshell or not
+# ("(clip < draft.md)"), by its path or not ("/c/Windows/System32/clip.exe"), quoted or not
+# ("| 'clip'"). "clip" or "scb" inside a commit message or as an argument is not a copy.
+CLIP_STAGE = re.compile(r"(?i)^\s*(?:[({]\s*|\$\(\s*|&\s*)*['\"]?(?:[\w.:~-]*[/\\])*"
+                        r"(?:set-clipboard|scb|clip(?:\.exe)?|pbcopy|xclip|xsel|wl-copy)['\"]?(?![\w.-])")
+# Output sent to the clipboard device of Cygwin and Git Bash: "cat draft.md > /dev/clipboard".
+CLIP_DEVICE = re.compile(r"(?i)>>?\s*['\"]?/dev/clipboard\b")
+# A shell started with a command string: "powershell -c 'Get-Content d.md | Set-Clipboard'".
+NESTED_SHELL = re.compile(r"(?i)^\s*&?\s*['\"]?(?:[\w.:~-]*[/\\])*(?:powershell|pwsh|cmd|bash|sh|zsh)(?:\.exe)?['\"]?"
+                          r"\s+(?:-\w+\s+)*?(?:-c|-command|/c|/k)\b")
 # Commands that pass text through unchanged on its way to the clipboard.
 PASS = {"cat", "type", "gc", "get-content", "echo", "printf", "write-output", "write", "out-string",
         "more", "less", "tee", "tee-object", "print"}
@@ -780,6 +787,22 @@ ASSIGN = re.compile(r"^\s*(?:\$(?:env:)?)?([A-Za-z_]\w*)[ \t]*=(?!=)[ \t]*")
 def _stages(bare):
     """The stages of a pipeline (split on | outside quotes)."""
     return bare.split("|")
+
+
+def _copies(seg):
+    """The segment sends output to the clipboard: a stage whose command word is a clipboard
+    command (quoted or not), or a redirect to /dev/clipboard."""
+    bare, raw = seg.text(), seg.rawtext()
+    if CLIP_DEVICE.search(raw):
+        return True
+    at = 0
+    for st in _stages(bare):
+        # The stage as written, quotes kept, at the same place (bare is raw with quoted text
+        # blanked, so the two line up).
+        if CLIP_STAGE.match(st) or CLIP_STAGE.match(raw[at:at + len(st)]):
+            return True
+        at += len(st) + 1
+    return False
 
 
 def _first_word(stage):
@@ -854,9 +877,20 @@ def clip_texts(cmd, cwd="", extensions=(".md", ".markdown", ".txt"), min_words=2
     first or that does not exist yet (the hook cannot see what will be copied), and a copy that
     passes min_words or more of prose through another command (sed, awk, head, -replace) first."""
     segs = split_command(cmd)
-    clips = [s for s in segs if any(CLIP_STAGE.match(st) for st in _stages(s.text()))]
+    nested = []
+    for s in segs:
+        if NESTED_SHELL.match(s.rawtext()):
+            # The command string a nested shell runs is read as a command line of its own.
+            for lit in s.literals:
+                got = clip_texts(lit, cwd, extensions, min_words)
+                if got is not None:
+                    nested.append(got)
+    clips = [s for s in segs if _copies(s)]
     if not clips:
-        return None
+        if not nested:
+            return None
+        texts = [x for got, _why in nested for x in got]
+        return texts, next((why for _got, why in nested if why), "")
     exts = {e.lower() if e.startswith(".") else "." + e.lower() for e in extensions}
     written, variables, texts = set(), {}, []
     for seg in segs:
