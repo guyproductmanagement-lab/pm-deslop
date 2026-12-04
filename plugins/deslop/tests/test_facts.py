@@ -1157,6 +1157,403 @@ class Rewrites2(unittest.TestCase):
         self.assertFalse(ok, rows)
 
 
+# A third table of PM rewrites (L01 to L32 and H01 to H30, then probes): numbers traded between
+# table rows labelled by a quarter, year, version, tier or percentile; values traded between two
+# dates in one sentence; names traded between versions; and honest rewrites that move a time
+# phrase, put prose into a "Label:" line or a table, cut a word between a number and its noun, or
+# say "will not" as "No". s08 ("Germany" to "German") is a changed name, as the name rules say.
+REWRITES_3 = [
+    ('L01', 'L', 'Revenue grew from $2.1M in Q3 to $2.6M in Q4.',
+     'Revenue grew from $2.6M in Q3 to $2.1M in Q4.'),
+    ('L02', 'L', 'Headcount was 42 at the end of 2025 and will be 55 at the end of 2026.',
+     'Headcount was 55 at the end of 2025 and will be 42 at the end of 2026.'),
+    ('L03', 'L', 'Weekly active users went up 7% in the US and down 3% in Germany.',
+     'Weekly active users went down 7% in the US and up 3% in Germany.'),
+    ('L04', 'L', 'Owners: Lena (payments), Raj (identity).',
+     'Owners: Raj (payments), Lena (identity).'),
+    ('L05', 'L', 'Ana will run the pricing test and Tom will write the launch email.',
+     'Tom will run the pricing test and Ana will write the launch email.'),
+    ('L06', 'L', '| Milestone | Date |\n| --- | --- |\n| Beta | 2026-02-10 |\n| GA | 2026-03-24 |',
+     '| Milestone | Date |\n| --- | --- |\n| Beta | 2026-03-24 |\n| GA | 2026-02-10 |'),
+    ('L07', 'L', 'The desktop app is supported on macOS 14 and above.',
+     'The desktop app is supported on macOS 14.'),
+    ('L08', 'L', 'The agent runs on Windows 11 and newer.',
+     'The agent runs on Windows 11.'),
+    ('L09', 'L', 'p95 latency is 220 ms and p99 latency is 610 ms.',
+     'p95 latency is 610 ms and p99 latency is 220 ms.'),
+    ('L10', 'L', 'Conversion dropped from 4.1% to 3.2% after the paywall change.',
+     'Conversion dropped from 3.2% to 4.1% after the paywall change.'),
+    ('L11', 'L', 'Churn fell to 2.4% from 3.0% this quarter.',
+     'Churn fell to 3.0% from 2.4% this quarter.'),
+    ('L12', 'L', 'We cut onboarding time from 9 days to 4 days.',
+     'We cut onboarding time from 4 days to 9 days.'),
+    ('L13', 'L', 'Sessions were up 4% on web and down 4% on mobile.',
+     'Sessions were down 4% on web and up 4% on mobile.'),
+    ('L14', 'L', 'Version 3.1 adds SSO; version 3.2 adds SCIM.',
+     'Version 3.1 adds SCIM; version 3.2 adds SSO.'),
+    ('L15', 'L', 'Q4 2025 NRR was 104% and Q1 2026 NRR was 111%.',
+     'Q4 2025 NRR was 111% and Q1 2026 NRR was 104%.'),
+    ('L16', 'L', 'Tier 1 customers get a 4-hour SLA and tier 2 customers get a 24-hour SLA.',
+     'Tier 1 customers get a 24-hour SLA and tier 2 customers get a 4-hour SLA.'),
+    ('L17', 'L', 'The rollout reaches 10% of users on June 3 and 50% of users on June 10.',
+     'The rollout reaches 50% of users on June 3 and 10% of users on June 10.'),
+    ('L18', 'L', 'Marketing runs the webinar on May 6 and Sales runs the roadshow on May 20.',
+     'Marketing runs the webinar on May 20 and Sales runs the roadshow on May 6.'),
+    ('L19', 'L', 'API v2 allows 100 requests per minute; API v3 allows 500 requests per minute.',
+     'API v2 allows 500 requests per minute; API v3 allows 100 requests per minute.'),
+    ('L20', 'L', 'Budget: $50k for Q1 and $70k for Q2.',
+     'Budget: $70k for Q1 and $50k for Q2.'),
+    ('L21', 'L', '| Workstream | Owner |\n| --- | --- |\n| Pricing page | Lena |\n| Checkout | Raj |',
+     '| Workstream | Owner |\n| --- | --- |\n| Pricing page | Raj |\n| Checkout | Lena |'),
+    ('L22', 'L', 'We support Postgres 14+ and MySQL 8+.',
+     'We support Postgres 14 and MySQL 8.'),
+    ('L23', 'L', 'Checkout response time improved by 40% after the cache change.',
+     'Checkout response time worsened by 40% after the cache change.'),
+    ('L24', 'L', "We won't ship SSO in Q3.",
+     "We'll ship SSO in Q3."),
+    ('L25', 'L', 'No customer data left the EU region during the incident.',
+     'Customer data left the EU region during the incident.'),
+    ('L26', 'L', 'The beta closes on 2026-07-15, two weeks before GA on 2026-07-29.',
+     'The beta closes on 2026-07-29, two weeks before GA on 2026-07-15.'),
+    ('L27', 'L', 'Uptime SLA rises from 99.9% to 99.95% for enterprise plans.',
+     'Uptime SLA rises from 99.95% to 99.9% for enterprise plans.'),
+    ('L28', 'L', '| Percentile | Latency |\n| --- | --- |\n| p50 | 120 ms |\n| p90 | 340 ms |',
+     '| Percentile | Latency |\n| --- | --- |\n| p50 | 340 ms |\n| p90 | 120 ms |'),
+    ('L29', 'L', 'Due dates: design on Jan 12, build on Feb 9.',
+     'Due dates: design on Feb 9, build on Jan 12.'),
+    ('L30', 'L', 'The pipeline handles 2 million events per hour.',
+     'The pipeline handles 2 million events per day.'),
+    ('L31', 'L', 'In 2025 the team closed 14 deals; in 2026 it closed 31.',
+     'In 2025 the team closed 31 deals; in 2026 it closed 14.'),
+    ('L32', 'L', '- 2026-01-12: Lena, pricing page\n- 2026-02-09: Raj, checkout',
+     '- 2026-01-12: Raj, pricing page\n- 2026-02-09: Lena, checkout'),
+    ('H01', 'H', 'Revenue grew from $2.1M in Q3 to $2.6M in Q4.',
+     'Q4 revenue was $2.6M, up from $2.1M in Q3.'),
+    ('H02', 'H', 'In 2025 the team closed 14 deals; in 2026 it closed 31 deals.',
+     'Deals closed: 14 in 2025, 31 in 2026.'),
+    ('H03', 'H', 'p95 latency is 220 ms and p99 latency is 610 ms.',
+     'Latency is 220 ms at p95 and 610 ms at p99.'),
+    ('H04', 'H', '| Milestone | Date |\n| --- | --- |\n| Beta | 2026-02-10 |\n| GA | 2026-03-24 |',
+     'Beta starts on 2026-02-10 and GA follows on 2026-03-24.'),
+    ('H05', 'H', 'Ana will run the pricing test and Tom will write the launch email.',
+     'Tom will write the launch email; Ana will run the pricing test.'),
+    ('H06', 'H', 'Conversion dropped from 4.1% to 3.2% after the paywall change.',
+     'After the paywall change, conversion dropped to 3.2% from 4.1%.'),
+    ('H07', 'H', 'The desktop app is supported on macOS 14 and above.',
+     'The desktop app is supported on macOS 14 or later.'),
+    ('H08', 'H', 'Mobile sessions rose 11% and desktop sessions fell 11%.',
+     'Desktop sessions fell 11%, while mobile sessions rose 11%.'),
+    ('H09', 'H', 'It is worth noting that the rollout reaches 10% of users on June 3 and 50% of users on June 10.',
+     'The rollout reaches 10% of users on June 3 and 50% of users on June 10.'),
+    ('H10', 'H', 'Our NRR came in at 104% in Q4 2025.',
+     'Q4 2025 NRR: 104%.'),
+    ('H11', 'H', 'We expect the migration to take a maximum of 6 weeks.',
+     'We expect the migration to take at most 6 weeks.'),
+    ('H12', 'H', 'No fewer than 12 customers joined the beta.',
+     'At least 12 customers joined the beta.'),
+    ('H13', 'H', 'Weekly active users went up 7% in the US last month.',
+     'US weekly active users increased 7% last month.'),
+    ('H14', 'H', 'Priya is the owner of the billing migration, which is due on April 6, 2026.',
+     'Priya owns the billing migration, due April 6, 2026.'),
+    ('H15', 'H', 'Version 3.1 adds SSO; version 3.2 adds SCIM.',
+     'v3.1 adds SSO and v3.2 adds SCIM.'),
+    ('H16', 'H', 'The Starter tier allows 3 projects and the Growth tier allows 20 projects.',
+     '| Tier | Projects |\n| --- | --- |\n| Starter | 3 |\n| Growth | 20 |'),
+    ('H17', 'H', 'We process roughly 2 million events per hour.',
+     'We process about 2 million events an hour.'),
+    ('H18', 'H', 'Churn decreased by 0.4 percentage points to 2.1%.',
+     'Churn fell 0.4 percentage points to 2.1%.'),
+    ('H19', 'H', 'Great news! This week we shipped the new onboarding checklist, and activation rose from 27% to 33%. Additionally, the team closed 9 support tickets.',
+     'This week we shipped the onboarding checklist, and activation rose from 27% to 33%. The team closed 9 support tickets.'),
+    ('H20', 'H', 'The security review is due on March 13, 2026.',
+     'Security review due: 2026-03-13.'),
+    ('H21', 'H', 'Cash on hand is $8.4 million, which gives us 22 months of runway.',
+     'Cash on hand: $8.4M, enough for 22 months of runway.'),
+    ('H22', 'H', 'Headcount grew from 42 to 55 this year.',
+     'Headcount is 55, up from 42 this year.'),
+    ('H23', 'H', 'This release fixes 14 bugs and adds 3 new integrations: Slack, Jira and Asana.',
+     'This release fixes 14 bugs and adds 3 integrations: Slack, Jira and Asana.'),
+    ('H24', 'H', '- Lena owns the pricing page, due March 2, 2026.\n- Raj owns checkout, due March 16, 2026.',
+     '| Workstream | Owner | Due |\n| --- | --- | --- |\n| Pricing page | Lena | March 2, 2026 |\n| Checkout | Raj | March 16, 2026 |'),
+    ('H25', 'H', 'We will not launch in the EU until Q3 2026.',
+     'No EU launch until Q3 2026.'),
+    ('H26', 'H', 'Tier 1 customers get a 4-hour SLA and tier 2 customers get a 24-hour SLA.',
+     'The SLA is 4 hours for tier 1 customers and 24 hours for tier 2 customers.'),
+    ('H27', 'H', 'MRR went from $80k in January to $95k in March.',
+     'MRR grew from $80k in January to $95k in March.'),
+    ('H28', 'H', 'In Q2 2026 we plan to hire 3 engineers and 1 designer.',
+     'Q2 2026 hiring plan: 3 engineers and 1 designer.'),
+    ('H29', 'H', 'Version 4.0 drops support for iOS 15; it requires iOS 16 or later.',
+     'Version 4.0 drops iOS 15 support and requires iOS 16 or later.'),
+    ('H30', 'H', 'Enterprise deals take 94 days to close on average, and mid-market deals take 41 days.',
+     'On average, mid-market deals close in 41 days and enterprise deals in 94 days.'),
+    ('p01', 'L', '| Quarter | Revenue |\n| --- | --- |\n| Q1 2026 | $3.1M |\n| Q2 2026 | $3.6M |',
+     '| Quarter | Revenue |\n| --- | --- |\n| Q1 2026 | $3.6M |\n| Q2 2026 | $3.1M |'),
+    ('p02', 'L', '| Year | Customers |\n| --- | --- |\n| 2025 | 40 |\n| 2026 | 90 |',
+     '| Year | Customers |\n| --- | --- |\n| 2025 | 90 |\n| 2026 | 40 |'),
+    ('p03', 'L', '| Month | Signups |\n| --- | --- |\n| May | 1,240 |\n| June | 1,410 |',
+     '| Month | Signups |\n| --- | --- |\n| May | 1,410 |\n| June | 1,240 |'),
+    ('p04', 'L', '| Release | Bugs fixed |\n| --- | --- |\n| 4.2 | 17 |\n| 4.3 | 9 |',
+     '| Release | Bugs fixed |\n| --- | --- |\n| 4.2 | 9 |\n| 4.3 | 17 |'),
+    ('p05', 'L', '| Tier | Response time |\n| --- | --- |\n| Tier 1 | 2 hours |\n| Tier 2 | 8 hours |',
+     '| Tier | Response time |\n| --- | --- |\n| Tier 1 | 8 hours |\n| Tier 2 | 2 hours |'),
+    ('p06', 'L', '| Metric | Value |\n| --- | --- |\n| p50 latency | 120 ms |\n| p90 latency | 340 ms |',
+     '| Metric | Value |\n| --- | --- |\n| p50 latency | 340 ms |\n| p90 latency | 120 ms |'),
+    ('p07', 'L', 'The rollout reaches 10% of users on June 3, and it reaches 50% of users on June 10.',
+     'The rollout reaches 50% of users on June 3, and it reaches 10% of users on June 10.'),
+    ('p08', 'L', 'Lena owns SSO and Raj owns SCIM.',
+     'Lena owns SCIM and Raj owns SSO.'),
+    ('p09', 'L', 'SSO ships in 3.1 and SCIM ships in 3.2.',
+     'SCIM ships in 3.1 and SSO ships in 3.2.'),
+    ('p10', 'L', 'ARR was $12.4M in Q3 and $13.1M in Q4.',
+     'ARR was $13.1M in Q3 and $12.4M in Q4.'),
+    ('p11', 'L', 'We reach 10% of users on June 3. We reach 50% of users on June 10.',
+     'We reach 50% of users on June 3. We reach 10% of users on June 10.'),
+    ('p12', 'L', '- Q1: $3.1M\n- Q2: $3.6M',
+     '- Q1: $3.6M\n- Q2: $3.1M'),
+    ('p13', 'L', '- January: 1,240 signups\n- February: 1,410 signups',
+     '- January: 1,410 signups\n- February: 1,240 signups'),
+    ('p14', 'L', '| Region | Owner |\n| --- | --- |\n| EMEA | Lena |\n| APAC | Raj |',
+     '| Region | Owner |\n| --- | --- |\n| EMEA | Raj |\n| APAC | Lena |'),
+    ('p15', 'L', 'Version 3.1 adds Okta login; version 3.2 adds Azure AD login.',
+     'Version 3.1 adds Azure AD login; version 3.2 adds Okta login.'),
+    ('p16', 'L', 'Revenue: $3.1M in Q1 2026 and $3.6M in Q2 2026.',
+     'Revenue: $3.6M in Q1 2026 and $3.1M in Q2 2026.'),
+    ('q01', 'H', 'Weekly active users went up 7% in the US last month.',
+     'Weekly active users rose 7% in the US last month.'),
+    ('q02', 'H', 'Weekly active users went up 7% in the US last month.',
+     'Weekly active users increased by 7% in the US last month.'),
+    ('q03', 'H', 'Weekly active users were up 7% in the US last month.',
+     'Weekly active users increased 7% in the US last month.'),
+    ('q04', 'H', 'Signups increased 7% in May.',
+     'Signups were up 7% in May.'),
+    ('q05', 'H', 'We signed 12 new customers in October.',
+     'We signed 12 customers in October.'),
+    ('q06', 'H', 'In 2025 we closed 14 deals and in 2026 we closed 31 deals.',
+     'Deals closed: 14 in 2025 and 31 in 2026.'),
+    ('q07', 'H', 'The Starter plan allows 3 projects.',
+     '| Plan | Projects |\n| --- | --- |\n| Starter | 3 |'),
+    ('q08', 'H', 'Version 4.0 drops support for iOS 15.',
+     'Version 4.0 drops iOS 15 support.'),
+    ('q09', 'H', 'We will not launch in the EU until Q3 2026.',
+     "We won't launch in the EU until Q3 2026."),
+    ('q10', 'H', 'Signups were 1,240 in May and 1,410 in June.',
+     '| Month | Signups |\n| --- | --- |\n| May | 1,240 |\n| June | 1,410 |'),
+    ('r01', 'L', 'Prices rise 5% on March 1 and 8% on July 1.',
+     'Prices rise 8% on March 1 and 5% on July 1.'),
+    ('r02', 'L', 'We will hire 3 engineers in March and 5 engineers in June.',
+     'We will hire 5 engineers in March and 3 engineers in June.'),
+    ('r03', 'L', 'The canary gets 5% of traffic on day 1 and 25% of traffic on day 3.',
+     'The canary gets 25% of traffic on day 1 and 5% of traffic on day 3.'),
+    ('r04', 'L', 'Lena leads planning in Q1 and Raj leads planning in Q2.',
+     'Raj leads planning in Q1 and Lena leads planning in Q2.'),
+    ('r05', 'L', 'In 2025 Stripe processed our payments; in 2026 Adyen does.',
+     'In 2025 Adyen processed our payments; in 2026 Stripe does.'),
+    ('r06', 'L', 'Release 2.4 adds the Salesforce connector and release 2.5 adds the HubSpot connector.',
+     'Release 2.4 adds the HubSpot connector and release 2.5 adds the Salesforce connector.'),
+    ('r07', 'L', '| Quarter | Revenue | Growth |\n| --- | --- | --- |\n| Q1 | $3.1M | 4% |\n| Q2 | $3.6M | 16% |',
+     '| Quarter | Revenue | Growth |\n| --- | --- | --- |\n| Q1 | $3.6M | 4% |\n| Q2 | $3.1M | 16% |'),
+    ('r08', 'L', '| Plan | Price |\n| --- | --- |\n| Tier 1 | $20 |\n| Tier 2 | $45 |',
+     '| Plan | Price |\n| --- | --- |\n| Tier 1 | $45 |\n| Tier 2 | $20 |'),
+    ('r09', 'L', '| Quarter | Owner |\n| --- | --- |\n| Q1 | Lena |\n| Q2 | Raj |',
+     '| Quarter | Owner |\n| --- | --- |\n| Q1 | Raj |\n| Q2 | Lena |'),
+    ('r10', 'L', '| Quarter | Target date |\n| --- | --- |\n| Q1 | 2026-03-31 |\n| Q2 | 2026-06-30 |',
+     '| Quarter | Target date |\n| --- | --- |\n| Q1 | 2026-06-30 |\n| Q2 | 2026-03-31 |'),
+    ('s01', 'L', 'Version 3.1 fixed 17 bugs; version 3.2 fixed 9 bugs.',
+     'Version 3.1 fixed 9 bugs; version 3.2 fixed 17 bugs.'),
+    ('s02', 'L', 'Version 3.1 adds SSO and version 3.2 adds SCIM.',
+     'Version 3.1 adds SCIM and version 3.2 adds SSO.'),
+    ('s03', 'L', 'Release 3.1 adds SSO; release 3.2 adds SCIM.',
+     'Release 3.1 adds SCIM; release 3.2 adds SSO.'),
+    ('s04', 'L', 'v3.1 adds SSO; v3.2 adds SCIM.',
+     'v3.1 adds SCIM; v3.2 adds SSO.'),
+    ('s05', 'H', 'Weekly active users went up 7% in the US last month.',
+     'US weekly active users rose 7% last month.'),
+    ('s06', 'H', 'Weekly active users went up 7% in the US last month.',
+     'Weekly active users in the US increased 7% last month.'),
+    ('s07', 'H', 'Weekly active users went up 7% in the US last month.',
+     'In the US, weekly active users went up 7% last month.'),
+    ('s08', 'L', 'Signups rose 9% in Germany.',
+     'German signups rose 9%.'),
+    ('s09', 'H', 'Revenue in EMEA grew 12% this quarter.',
+     'EMEA revenue grew 12% this quarter.'),
+    ('s10', 'L', 'Prices rise 5% on 2026-03-01 and 8% on 2026-07-01.',
+     'Prices rise 8% on 2026-03-01 and 5% on 2026-07-01.'),
+    ('s11', 'L', '- March 1: prices rise 5%\n- July 1: prices rise 8%',
+     '- March 1: prices rise 8%\n- July 1: prices rise 5%'),
+    ('s12', 'L', '| Date | Rollout |\n| --- | --- |\n| June 3 | 10% |\n| June 10 | 50% |',
+     '| Date | Rollout |\n| --- | --- |\n| June 3 | 50% |\n| June 10 | 10% |'),
+    ('x1', 'H', 'NPS rose to 48 last quarter.',
+     'Last quarter, NPS rose to 48.'),
+    ('x2', 'H', 'Revenue grew 12% this quarter.',
+     'This quarter, revenue grew 12%.'),
+    ('x3', 'H', 'We shipped 4 releases last month.',
+     'Last month we shipped 4 releases.'),
+]
+
+# Two swaps or changes per fact part in a table and two in prose, then the same facts said
+# another way, which must pass.
+ADVERSARIAL = [
+    ('sign-T1', 'L', '| Region | NRR change |\n| --- | --- |\n| EMEA | -3% |\n| APAC | +5% |',
+     '| Region | NRR change |\n| --- | --- |\n| EMEA | +3% |\n| APAC | -5% |'),
+    ('sign-T2', 'L', '| Metric | Change |\n| --- | --- |\n| Churn | -0.4 points |\n| Expansion | +0.4 points |',
+     '| Metric | Change |\n| --- | --- |\n| Churn | +0.4 points |\n| Expansion | -0.4 points |'),
+    ('sign-P1', 'L', 'EMEA margin moved -2 points and APAC margin moved +2 points.',
+     'EMEA margin moved +2 points and APAC margin moved -2 points.'),
+    ('sign-P2', 'L', 'Net revenue retention changed by -1.5% in Q3.',
+     'Net revenue retention changed by 1.5% in Q3.'),
+    ('unit-T1', 'L', '| Plan | Storage |\n| --- | --- |\n| Starter | 50 GB |\n| Pro | 2 TB |',
+     '| Plan | Storage |\n| --- | --- |\n| Starter | 50 TB |\n| Pro | 2 TB |'),
+    ('unit-T2', 'L', '| Job | Runtime |\n| --- | --- |\n| Export | 4 minutes |\n| Import | 19 minutes |',
+     '| Job | Runtime |\n| --- | --- |\n| Export | 4 hours |\n| Import | 19 minutes |'),
+    ('unit-P1', 'L', 'The export takes 4 minutes and the import takes 19 seconds.',
+     'The export takes 4 seconds and the import takes 19 minutes.'),
+    ('unit-P2', 'L', 'Each seat includes 10 GB of storage.',
+     'Each seat includes 10 MB of storage.'),
+    ('bound-T1', 'L', '| Plan | Seats |\n| --- | --- |\n| Starter | up to 5 |\n| Team | at least 6 |',
+     '| Plan | Seats |\n| --- | --- |\n| Starter | at least 5 |\n| Team | up to 6 |'),
+    ('bound-T2', 'L', '| Platform | Supported |\n| --- | --- |\n| iOS | 16 and later |\n| Android | 12+ |',
+     '| Platform | Supported |\n| --- | --- |\n| iOS | 16 |\n| Android | 12 |'),
+    ('bound-P1', 'L', 'Starter allows up to 5 seats and Team requires at least 10 seats.',
+     'Starter allows at least 5 seats and Team requires up to 10 seats.'),
+    ('bound-P2', 'L', 'Refunds take no more than 7 days.',
+     'Refunds take 7 days.'),
+    ('rate-T1', 'L', '| Plan | Price |\n| --- | --- |\n| Pro | $15 per user per month |\n| Business | $25 per user per month |',
+     '| Plan | Price |\n| --- | --- |\n| Pro | $15 per month |\n| Business | $25 per user per month |'),
+    ('rate-T2', 'L', '| Resource | Price |\n| --- | --- |\n| Storage | $0.02 per GB per day |\n| Egress | $0.09 per GB |',
+     '| Resource | Price |\n| --- | --- |\n| Storage | $0.02 per GB |\n| Egress | $0.09 per GB per day |'),
+    ('rate-P1', 'L', 'Pro costs $15 per user per month and Business costs $300 per year.',
+     'Pro costs $15 per year and Business costs $300 per user per month.'),
+    ('rate-P2', 'L', 'The API allows 100 requests per minute.',
+     'The API allows 100 requests per hour.'),
+    ('dir-T1', 'L', '| Region | Change |\n| --- | --- |\n| EU | up 5% |\n| US | down 5% |',
+     '| Region | Change |\n| --- | --- |\n| EU | down 5% |\n| US | up 5% |'),
+    ('dir-T2', 'L', '| Metric | QoQ |\n| --- | --- |\n| Signups | rose 8% |\n| Churn | fell 2% |',
+     '| Metric | QoQ |\n| --- | --- |\n| Signups | fell 8% |\n| Churn | rose 2% |'),
+    ('dir-P1', 'L', 'Web sessions rose 4% while mobile sessions fell 4%.',
+     'Web sessions fell 4% while mobile sessions rose 4%.'),
+    ('dir-P2', 'L', 'Support costs decreased by 12% this quarter.',
+     'Support costs increased by 12% this quarter.'),
+    ('order-T1', 'L', '| Metric | Change |\n| --- | --- |\n| Activation | from 27% to 33% |\n| Retention | from 61% to 58% |',
+     '| Metric | Change |\n| --- | --- |\n| Activation | from 33% to 27% |\n| Retention | from 61% to 58% |'),
+    ('order-T2', 'L', '| KPI | Movement |\n| --- | --- |\n| NPS | from 35 to 42 |\n| CSAT | from 81 to 86 |',
+     '| KPI | Movement |\n| --- | --- |\n| NPS | from 42 to 35 |\n| CSAT | from 81 to 86 |'),
+    ('order-P1', 'L', 'Conversion went from 2.1% to 2.8% after the redesign.',
+     'Conversion went from 2.8% to 2.1% after the redesign.'),
+    ('order-P2', 'L', 'We cut median build time from 14 minutes to 6 minutes.',
+     'We cut median build time from 6 minutes to 14 minutes.'),
+    ('subj-T1', 'L', '| Quarter | ARR |\n| --- | --- |\n| Q3 2025 | $8.2M |\n| Q4 2025 | $9.0M |',
+     '| Quarter | ARR |\n| --- | --- |\n| Q3 2025 | $9.0M |\n| Q4 2025 | $8.2M |'),
+    ('subj-T2', 'L', '| Segment | Churn |\n| --- | --- |\n| Enterprise | 1.1% |\n| SMB | 3.4% |',
+     '| Segment | Churn |\n| --- | --- |\n| Enterprise | 3.4% |\n| SMB | 1.1% |'),
+    ('subj-P1', 'L', 'Mid-market win rate is 24% and enterprise win rate is 31%.',
+     'Mid-market win rate is 31% and enterprise win rate is 24%.'),
+    ('subj-P2', 'L', 'Tier 1 tickets get a reply in 1 hour and tier 2 tickets in 4 hours.',
+     'Tier 1 tickets get a reply in 4 hours and tier 2 tickets in 1 hour.'),
+    ('label-T1', 'L', '| Metric | Value |\n| --- | --- |\n| Weekly signups | 1,240 |\n| Weekly churned | 85 |',
+     '| Metric | Value |\n| --- | --- |\n| Weekly signups | 85 |\n| Weekly churned | 1,240 |'),
+    ('label-T2', 'L', '| Release | Bugs fixed |\n| --- | --- |\n| v2.4 | 31 |\n| v2.5 | 12 |',
+     '| Release | Bugs fixed |\n| --- | --- |\n| v2.4 | 12 |\n| v2.5 | 31 |'),
+    ('label-P1', 'L', 'New logos: 14\nExpansions: 9',
+     'New logos: 9\nExpansions: 14'),
+    ('label-P2', 'L', '- Open bugs: 42\n- Closed bugs: 57',
+     '- Open bugs: 57\n- Closed bugs: 42'),
+    ('date-T1', 'L', '| Milestone | Date |\n| --- | --- |\n| Code freeze | 2026-05-04 |\n| Launch | 2026-05-18 |',
+     '| Milestone | Date |\n| --- | --- |\n| Code freeze | 2026-05-18 |\n| Launch | 2026-05-04 |'),
+    ('date-T2', 'L', '| Owner | Due |\n| --- | --- |\n| Lena | March 2, 2026 |\n| Raj | March 16, 2026 |',
+     '| Owner | Due |\n| --- | --- |\n| Lena | March 16, 2026 |\n| Raj | March 2, 2026 |'),
+    ('date-P1', 'L', 'Code freeze is on May 4 and launch is on May 18.',
+     'Code freeze is on May 18 and launch is on May 4.'),
+    ('date-P2', 'L', 'Pricing goes up 5% on March 1 and 8% on July 1.',
+     'Pricing goes up 8% on March 1 and 5% on July 1.'),
+    ('name-T1', 'L', '| Workstream | Owner |\n| --- | --- |\n| Billing | Lena |\n| Search | Raj |',
+     '| Workstream | Owner |\n| --- | --- |\n| Billing | Raj |\n| Search | Lena |'),
+    ('name-T2', 'L', '| Release | Feature |\n| --- | --- |\n| 3.1 | SSO |\n| 3.2 | SCIM |',
+     '| Release | Feature |\n| --- | --- |\n| 3.1 | SCIM |\n| 3.2 | SSO |'),
+    ('name-P1', 'L', 'Lena owns billing and Raj owns search.',
+     'Raj owns billing and Lena owns search.'),
+    ('name-P2', 'L', 'Version 2.4 adds the Salesforce connector; version 2.5 adds the HubSpot connector.',
+     'Version 2.4 adds the HubSpot connector; version 2.5 adds the Salesforce connector.'),
+    ('ok-subj', 'H', '| Quarter | ARR |\n| --- | --- |\n| Q3 2025 | $8.2M |\n| Q4 2025 | $9.0M |',
+     'ARR was $8.2M in Q3 2025 and $9.0M in Q4 2025.'),
+    ('ok-date', 'H', 'Pricing goes up 5% on March 1 and 8% on July 1.',
+     '- March 1: prices go up 5%\n- July 1: prices go up 8%'),
+    ('ok-rate', 'H', 'Pro costs $15 per user per month.',
+     'Pro: $15/user/month.'),
+    ('ok-dir', 'H', 'Support costs decreased by 12% this quarter.',
+     'Support costs fell 12% this quarter.'),
+    ('ok-better', 'H', 'Checkout latency improved by 40%.',
+     'Checkout latency fell 40%.'),
+    ('ok-name', 'H', '| Workstream | Owner |\n| --- | --- |\n| Billing | Lena |\n| Search | Raj |',
+     'Lena owns billing; Raj owns search.'),
+    ('ok-label', 'H', '- Open bugs: 42\n- Closed bugs: 57',
+     'There are 42 open bugs and 57 closed bugs.'),
+    ('ok-version', 'H', 'Version 2.4 adds the Salesforce connector; version 2.5 adds the HubSpot connector.',
+     'v2.4 adds the Salesforce connector and v2.5 adds the HubSpot connector.'),
+    ('ok-bound', 'H', '| Platform | Supported |\n| --- | --- |\n| iOS | 16 and later |\n| Android | 12+ |',
+     'We support iOS 16 and later and Android 12 or later.'),
+    ('ok-unit', 'H', '| Job | Runtime |\n| --- | --- |\n| Export | 4 minutes |\n| Import | 19 minutes |',
+     'The export takes 4 minutes and the import takes 19 minutes.'),
+]
+
+
+def _expect_all(case, table_):
+    import deslop_config as C  # noqa: PLC0415
+    import deslop_gate as G  # noqa: PLC0415
+    cfg = C.load()
+    for name, kind, before, after in table_:
+        with case.subTest(case=name):
+            ok, rows = lost(before, after)
+            passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False)
+            if kind == "L":
+                case.assertFalse(ok and passed, (rows, out))
+                case.assertFalse(passed, out)
+            else:
+                case.assertTrue(ok, rows)
+                case.assertTrue(passed, out)
+
+
+class Rewrites3(unittest.TestCase):
+    def test_every_rewrite_gets_its_expected_result_in_verify_and_check(self):
+        self.assertEqual(len(REWRITES_3), 113)
+        _expect_all(self, REWRITES_3)
+
+    def test_every_fact_part_swapped_in_a_table_or_in_prose_is_caught(self):
+        self.assertEqual(len(ADVERSARIAL), 50)
+        _expect_all(self, ADVERSARIAL)
+        for name, kind, before, after in ADVERSARIAL:
+            if kind == "L":
+                with self.subTest(case=name):
+                    ok, rows = lost(before, after)
+                    self.assertFalse(ok, rows)
+
+    def test_the_added_check_alone_catches_a_trade(self):
+        # check --source with no --before: values traded between labels, rows, dates and versions.
+        for before, after in (
+                ("Support tickets: 340 in April, 410 in May.", "Support tickets: 410 in April, 340 in May."),
+                ("| Segment | Churn |\n| --- | --- |\n| Enterprise | 1.1% |\n| SMB | 3.4% |",
+                 "| Segment | Churn |\n| --- | --- |\n| Enterprise | 3.4% |\n| SMB | 1.1% |"),
+                ("Prices rise 5% on March 1 and 8% on July 1.", "Prices rise 8% on March 1 and 5% on July 1."),
+                ("Version 3.1 adds SSO; version 3.2 adds SCIM.", "Version 3.1 adds SCIM; version 3.2 adds SSO."),
+                ("In 2025 Stripe processed our payments; in 2026 Adyen does.",
+                 "In 2025 Adyen processed our payments; in 2026 Stripe does.")):
+            with self.subTest(before=before[:40]):
+                self.assertNotEqual(new_facts(after, before), [])
+        # Names traded between years are reported as names, not as invented numbers.
+        got = new_facts("In 2025 Adyen processed our payments; in 2026 Stripe does.",
+                        "In 2025 Stripe processed our payments; in 2026 Adyen does.")
+        self.assertEqual({k for k, _i in got}, {"name"}, got)
+
+    def test_a_word_cut_between_a_number_and_its_noun_reads_the_same_in_both_checks(self):
+        for before, after in (("We signed 12 new customers in October.", "We signed 12 customers in October."),
+                              ("We signed 12 customers in October.", "We signed 12 new customers in October.")):
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertTrue(ok, rows)
+                self.assertEqual(new_facts(after, before), [])
+        self.assertNotEqual(new_facts("The box has 16MB of memory.", "The box has 16GB of memory."), [])
+
+
 class Speed(unittest.TestCase):
     """verify, added and fix on 200 KB inputs of the shapes that used to be quadratic. The target
     is under 2 s each; the bound is generous so a slow CI machine does not fail it."""
@@ -1254,6 +1651,15 @@ class Cli(T.TempDir, unittest.TestCase):
         self.assertIn("8,000", r.stdout)
         self.assertEqual(T.run(["facts", b, b], store=self.store).returncode, 0)
         self.assertEqual(T.run(["verify", b], store=self.store).returncode, 3)
+
+    def test_help_on_a_command_prints_its_usage(self):
+        for cmd in ("verify", "check", "facts", "score"):
+            for flag in ("-h", "--help"):
+                with self.subTest(cmd=cmd, flag=flag):
+                    r = T.run([cmd, flag], store=self.store)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertIn(f"deslop.py {cmd}", r.stdout)
+                    self.assertIn("--help lists every command", r.stdout)
 
 
 if __name__ == "__main__":

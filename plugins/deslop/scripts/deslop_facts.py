@@ -24,7 +24,8 @@ A number also holds its sign, direction, bound, rate and order, on both sides: "
 "2%", "at least 5" is not "5", "$49 per month" is not "$49 per year", "from 31% to 38%" is not
 "from 38% to 31%" (see _num_parts). Two values, directions, names or dates traded between two
 subjects are lost on the cut side and new on the added side (see _swaps); a subject is the words
-of a clause, a quarter, year, version, percentile or tier included.
+and facts of a clause, a quarter, year, version, percentile, tier, date or id included, and a
+table row's first cell, digits and all.
 
 This reads words, not meaning, so it does not prove a rewrite true. The known gaps are listed in
 the README ("What it does"). What none of this catches: a fact restated in other words, a changed verb with no number or
@@ -559,6 +560,7 @@ HEAD_WORDS = 3
 # Words after a number that say nothing about what it counts: "3 more", "40 or so", "all 40 of
 # them".
 NOT_COUNTED = {"so", "too", "each", "apiece", "total", "later", "ago", "earlier", "now", "again",
+               "last", "next", "past", "this",
                "plus", "minus", "over", "under", "about", "only", "just", "them", "us", "you", "which",
                "who", "whom", "across", "into", "onto", "between", "among", "within", "without",
                "around", "through", "during"}
@@ -617,18 +619,48 @@ def _head_words(text, pos):
 
 
 def _label_words(text, start):
-    """(stems, as written) of a headless number's label: its table row's first cell, or the
-    words before a colon right before it ("Teams: 40"). ((), "") when there is none."""
+    """(keys, as written) of a headless number's label: its table row's first cell, whole, digits
+    and all ("Q1 2026", "Tier 1", "4.2", "p99"), then its column's header ("| Quarter | Revenue |"
+    gives "revenue"); or the words before a colon right before it ("Teams: 40"), or at the start
+    of its line ("Deals closed: 14 in 2025, 31 in 2026"). ((), "") when there is none."""
     ls = text.rfind("\n", 0, start) + 1
     before = text[ls:start]
+    head = ""
     if before.lstrip().startswith("|"):
         cells = before.split("|")
         lab = cells[1] if len(cells) >= 3 else ""
+        if lab:
+            head = _column_header(text, ls, len(cells) - 1)
     else:
-        m = _LABEL.search(before[-80:])
+        m = _LABEL.search(before[-80:]) or _LINE_LABEL.match(before)
         lab = m.group(1) if m else ""
-    words_ = [w for w in _WORDS.findall(lab) if not _stop_word(w.lower())]
-    return tuple(_count_stem(w) for w in words_[-HEAD_WORDS:]), " ".join(words_[-HEAD_WORDS:])
+    toks = [w for w in _CTX_TOK.findall(lab) if ctx_key(w)][-HEAD_WORDS:]
+    keys = [ctx_key(w) for w in toks]
+    hw = [w for w in _CTX_TOK.findall(head) if ctx_key(w)][-HEAD_WORDS:]
+    return tuple(keys + [ctx_key(w) for w in hw if ctx_key(w) not in keys]), " ".join(toks)
+
+
+_LINE_LABEL = re.compile(r"[ \t]*(?:[-*+][ \t]+)?([A-Za-z][A-Za-z'’ \t-]*):[ \t]")
+
+
+def _column_header(text, line_start, col):
+    """The header cell of column col of the table whose row starts at line_start: the line above
+    the table's "| --- |" rule, or "" when the table has none."""
+    pos = line_start
+    for _ in range(200):
+        if pos <= 0:
+            return ""
+        prev = text.rfind("\n", 0, pos - 1) + 1
+        line = text[prev:pos - 1]
+        if not line.lstrip().startswith("|"):
+            return ""
+        if _TABLE_RULE.match(line):
+            hs = text.rfind("\n", 0, max(0, prev - 1)) + 1 if prev else 0
+            hdr = text[hs:prev - 1] if prev else ""
+            cells = hdr.split("|")
+            return cells[col] if hdr.lstrip().startswith("|") and col < len(cells) else ""
+        pos = prev
+    return ""
 
 
 # The rest of a number fact: what changes its meaning while its digits stay put.
@@ -648,9 +680,15 @@ def _label_words(text, start):
 SIGNS = {"-": "-", "−": "-", "–": "-", "+": "+", "±": "±"}
 SIGN_WORDS = {"minus": "-", "negative": "-", "plus": "+"}
 DIR_UP = {"up", "rose", "risen", "rise", "rises", "grew", "grown", "grow", "grows", "gained", "increased",
-          "climbed", "jumped"}
-DIR_DOWN = {"down", "fell", "fallen", "fall", "falls", "dropped", "decreased", "declined", "shrank",
-            "slid", "dipped"}
+          "increase", "increases", "climbed", "climb", "climbs", "jumped", "jump", "jumps", "raised",
+          "boosted", "doubled", "tripled", "expanded", "gain", "gains"}
+DIR_DOWN = {"down", "fell", "fallen", "fall", "falls", "dropped", "drop", "drops", "decreased", "decrease",
+            "decreases", "declined", "decline", "declines", "shrank", "shrunk", "slid", "dipped", "dip",
+            "reduced", "cut", "lowered", "halved", "slashed", "trimmed"}
+# "improved by 40%" is not "worsened by 40%", but either may be "fell 40%" (latency): a second
+# pair of directions, checked only against each other.
+DIR_BETTER = {"improved", "improves", "improve", "better"}
+DIR_WORSE = {"worsened", "worsens", "worsen", "regressed", "degraded", "worse"}
 _CMP3 = {("no", "more", "than"): "le", ("not", "more", "than"): "le", ("no", "less", "than"): "ge",
          ("no", "fewer", "than"): "ge"}
 _CMP2 = {("at", "least"): "ge", ("up", "to"): "le", ("at", "most"): "le", ("more", "than"): "gt",
@@ -724,8 +762,8 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
         n = len(prev) - 1
         if n >= 0 and prev[n] == "by":
             n -= 1
-        if n >= 0 and prev[n] in DIR_UP | DIR_DOWN:
-            direction = "up" if prev[n] in DIR_UP else "down"
+        if n >= 0 and prev[n] in _DIR_OF:
+            direction = _DIR_OF[prev[n]]
             used = max(used, len(prev) - n)
     role = ""
     if prev and prev[-1] == "from":
@@ -796,7 +834,12 @@ def _effective_dir(x):
         return "down"
     if x.sign == "+" or x.dir == "up":
         return "up"
-    return ""
+    return x.dir or ""
+
+
+_DIR_FAMILY = {"up": 0, "down": 0, "better": 1, "worse": 1}
+_DIR_OF = {**{w: "up" for w in DIR_UP}, **{w: "down" for w in DIR_DOWN},
+           **{w: "better" for w in DIR_BETTER}, **{w: "worse" for w in DIR_WORSE}}
 
 
 def _sign_ok(b, a):
@@ -804,7 +847,7 @@ def _sign_ok(b, a):
     if "±" in (b.sign, a.sign):
         return b.sign == a.sign
     db, da = _effective_dir(b), _effective_dir(a)
-    if db and da and db != da:
+    if db and da and db != da and _DIR_FAMILY[db] == _DIR_FAMILY[da]:
         return False
     if b.sign == "-" and da != "down":
         return False
@@ -859,6 +902,17 @@ def _fact_spans_blanked(text):
     return TICKET.sub(blank, dict(FACTS)["date"].sub(blank, text))
 
 
+def _blanked_facts(text):
+    """[(pos, key, word)] for each date and id in text, as a clause word: a date by its month and
+    day ("June 3" and "2026-06-03" are one), an id as written. A value said of a date ("10% on
+    June 3") has that date for its subject, though the date itself is blanked as its own fact."""
+    out = [(m.start(), m.group(0).lower(), m.group(0)) for m in TICKET.finditer(text)]
+    for a, _b, raw, cands in date_hits(text):
+        y, mo, d = cands[0]
+        out.append((a, f"date:{mo}-{d}" if d else f"date:{y}-{mo}", raw))
+    return out
+
+
 # A clause, for what a number, date or name is said of: "Onboarding takes 14 days and review takes
 # 3 days" is two clauses. For a number a table cell is its own clause (its row's first cell is its
 # label); for a date or a name the whole row is. A comma splits a clause only between two facts:
@@ -876,10 +930,13 @@ CTX_FACTS = 3
 class _Clauses:
     """The clauses of a text around the facts at positions, and the words of each, read once."""
 
-    def __init__(self, text, positions, rows=False):
+    def __init__(self, text, positions, rows=False, extras=()):
         import bisect  # noqa: PLC0415
         self._bisect = bisect
         self.text = text
+        # (pos, key, word) of facts blanked out of text that still say what a clause is about:
+        # "10% of users on June 3".
+        self._extras = sorted(extras)
         bounds = sorted([(m.start(), m.end(), True) for m in (_ROW_END if rows else _CLAUSE_END).finditer(text)]
                         + [(m.start(), m.end(), False) for m in _SOFT_END.finditer(text)])
         pieces, s = [], 0
@@ -931,6 +988,7 @@ class _Clauses:
                 k = ctx_key(w)
                 if k:
                     got.append((k, w))
+            got += [(k, w) for p, k, w in self._extras if start <= p < end]
             self._words[g] = got
         left = {}
         for k, _w in got:
@@ -954,13 +1012,30 @@ def ctx_key(w):
         return lw.replace(",", "")
     if len(w) >= 2 and w.isupper():
         return lw          # "US", "EU", "GA": a subject even when it spells a small word
+    if w[:1].isupper() and lw in MONTHS:
+        return lw          # "May", a month, not the verb
     if len(lw) < 2 or _stop_word(lw) or lw in WORD_NUMBERS or lw == "one" or lw in SIGN_WORDS \
-            or lw in _CMP1 or lw in _CMP_WEAK or lw in DIR_UP or lw in DIR_DOWN:
+            or lw in _CMP1 or lw in _CMP_WEAK or lw in _DIR_OF:
         return None
     return _count_stem(lw)
 
 
 _VERSION_BEFORE = re.compile(r"(?i)\bversion[ \t]+$")
+# A product whose number is its version: "iOS 15", "macOS 14", "Android 13", "Python 3.10".
+_PLATFORM = re.compile(r"(?<![A-Za-z])([a-z]+[A-Z][A-Za-z]*|Android|Windows|Python|Java|Node|Chrome|Firefox|"
+                       r"Safari|Edge|Postgres|PostgreSQL|MySQL|Ubuntu|Debian|Kotlin|Swift|Xcode|Ruby|Rails|"
+                       r"Kubernetes|Docker|React|Angular|Vue|Django|Excel|Office|Go|PHP|Perl|Redis)[ \t]+$")
+
+
+def _row_label(text, start):
+    """The first cell of the table row holding the number at start, when it is in a later cell;
+    "" otherwise."""
+    ls = text.rfind("\n", 0, start) + 1
+    before = text[ls:start]
+    if not before.lstrip().startswith("|"):
+        return ""
+    cells = before.split("|")
+    return cells[1] if len(cells) >= 3 else ""
 
 
 def number_occurrences(text, after=False):
@@ -968,7 +1043,9 @@ def number_occurrences(text, after=False):
     counts a noun. after: the side being searched, which also reads a unit word among the next
     few words ("three to five weeks") and ordinal words ("third"). A number after "version" is a
     version ("Version 2.1" is "v2.1"), read with the versions."""
-    text = _fact_spans_blanked(LIST_MARKS.sub(lambda m: m.group(1) + " " * len(m.group(2)), text))
+    text = LIST_MARKS.sub(lambda m: m.group(1) + " " * len(m.group(2)), text)
+    extras = _blanked_facts(text)
+    text = _fact_spans_blanked(text)
     found = []
 
     def add(start, end, val, cur, unit, pct, ord_, bare, sign=""):
@@ -1000,17 +1077,23 @@ def number_occurrences(text, after=False):
         for m in ORDINAL_WORD.finditer(text):
             add(m.start(), m.end(), str(ORDINAL_WORDS[m.group(1).lower()]), "", None, False, True, m.group(0))
 
-    clauses = _Clauses(text, [f[0] for f in found])
+    clauses = _Clauses(text, [f[0] for f in found], extras=extras)
     out = []
     for start, end, val, cur, unit, pct, ord_, bare, sign in found:
         rate_at = head_at = end
-        words_ = _head_words(text, end)
+        platform = _PLATFORM.search(text, max(0, start - 24), start)
+        words_ = () if platform else _head_words(text, end)
         trail = _CMP_TRAIL.match(text, end)
-        if not words_ and trail:
+        if not words_ and trail and not platform:
             # "5 or more seats", "10+ seats": the noun comes after the bound.
             head_at = trail.end()
             words_ = _head_words(text, head_at)
-        label, label_text = ((), "") if words_ else _label_words(text, start)
+        if platform:
+            # "iOS 15", "Android 13": a version of the product named, never a count of the next
+            # word ("drops iOS 15 support" is "drops support for iOS 15").
+            label, label_text = (platform.group(1).lower(),), platform.group(1)
+        else:
+            label, label_text = ((), "") if words_ else _label_words(text, start)
         if not words_ and not label:
             # "3-5 weeks", "between 3 and 5 weeks": the low end takes the high end's unit and rate.
             rng = _RANGE_LOW.match(text, end)
@@ -1019,7 +1102,7 @@ def number_occurrences(text, after=False):
                 # Its unit, not its noun: "from 10 to 40 teams" may become "to 40 teams, from 10".
                 unit = unit or strong_unit(hi)
                 rate_at = _num_end(hi)
-        if after and not unit and not _YEAR.fullmatch(bare):
+        if after and not unit and not _YEAR.fullmatch(bare) and not platform:
             unit = _near_unit(text, start)
         if words_:
             run = _HYPHEN_HEAD.match(text, head_at) or _HEAD_RUN.match(text, head_at)
@@ -1038,8 +1121,16 @@ def number_occurrences(text, after=False):
             # "fell 2 points", "at least 5 seats": the words that make it this fact.
             shown = text[qstart:start] + shown
         own = [ctx_key(w) for w in _CTX_TOK.findall(text[start:end]) if any(c.isdigit() for c in w)]
-        out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare, parts,
-                       clauses.words(start, own)))
+        ctx = clauses.words(start, own)
+        row = _row_label(text, start)
+        if row:
+            # A table cell's subject is its row: "| Q1 2026 | $3.1M |".
+            ctx = dict(ctx)
+            for w in _CTX_TOK.findall(row):
+                k = ctx_key(w)
+                if k:
+                    ctx.setdefault(k, w)
+        out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare, parts, ctx))
         out[-1].pos = start
     return out
 
@@ -1075,15 +1166,26 @@ def name_occurrences(text, names):
             hits.append((m.start(), nm))
     if not hits or len(hits) > 2000:
         return []
-    clauses = _Clauses(text, [p for p, _n in hits], rows=True)
+    dh = date_hits(text)
+    blanked = _blank_spans(text, [(a, b) for a, b, _r, _c in dh]) if dh else text
+    clauses = _Clauses(blanked, [p for p, _n in hits], rows=True)
+    subj = {ctx_key(m.group(1)) for m in _SUBJECT_NUM.finditer(blanked)}
     out = []
     for p, nm in hits:
         n = Num(nm, "", None, False, False, (), (), nm, nm)
-        # Its subject is said in words: a date or number moved with it is that fact's own loss.
+        # Its subject is said in words, a version, year, quarter or tier included ("Version 3.1
+        # adds SSO"); a date or a value moved with it is that fact's own loss.
         ctx = clauses.words(p, [ctx_key(w) for w in _CTX_TOK.findall(nm)])
-        n.ctx, n.pos = {k: w for k, w in ctx.items() if not any(c.isdigit() for c in k)}, p
+        row = {ctx_key(w) for w in _CTX_TOK.findall(_row_label(blanked, p))}
+        n.ctx, n.pos = {k: w for k, w in ctx.items() if not any(c.isdigit() for c in k) or k in subj
+                        or k in row or any(c.isalpha() for c in k) or _YEAR.fullmatch(k)}, p
         out.append(n)
     return out
+
+
+# A number that names a subject rather than counts one: "version 3.1", "release 2.4", "tier 1".
+_SUBJECT_NUM = re.compile(r"(?i)\b(?:version|release|tier|phase|stage|level|wave|sprint|milestone|step|round|"
+                          r"day|week|plan|api|v)[ \t]*(\d+(?:\.\d+)*)\b")
 
 
 def name_swaps(before, after, names):
@@ -1147,12 +1249,28 @@ def _num_match(b, a, value=True, parts=True, noun=True):
         return True
     if not bw or not aw:
         # A "Label: N" line and a sentence with no noun after N: "Budget: $120,000" keeps "The
-        # budget is $120,000." when the label's words are in the sentence.
+        # budget is $120,000." when the label's words are in the sentence; a label's digits
+        # ("Q1 2026") must all be there.
         lab, other = (b, a) if b.label and not b.words else (a, b)
         if lab.label and not lab.words and not other.words and not other.label:
-            return any(_word_in(w, other.ctx) for w in lab.label)
+            digits = [w for w in lab.label if _has_digit(w)]
+            letters = [w for w in lab.label if not _has_digit(w)]
+            return all(w in other.ctx for w in digits) and (
+                not letters or bool(digits) or any(_word_in(w, other.ctx) for w in letters))
+        if lab.label and not lab.words and other.words:
+            # A table cell under a column header that names its noun: "| Starter | 3 |" under
+            # "| Tier | Projects |" keeps "3 projects".
+            return _in(other.words[0], lab.label) and all(
+                w in other.ctx for w in lab.label if _has_digit(w))
+        return False
+    db, da = {w for w in bw if _has_digit(w)}, {w for w in aw if _has_digit(w)}
+    if db and da and db != da:
         return False
     return _in(aw[0], bw) or _in(bw[0], aw)
+
+
+def _has_digit(w):
+    return any(c.isdigit() for c in w)
 
 
 def _swaps(bocc, cands, same, comparable):
@@ -1253,9 +1371,16 @@ def _swap_keeps(b, a):
 
 def _swap_pair(b, q):
     """Two before numbers that may be traded: of one kind, with another value or direction
-    ("up 9%" and "down 9%")."""
-    return b.key() != q.key() and (b.val != q.val or _effective_dir(b) != _effective_dir(q)) \
-        and _num_match(b, q, value=False, parts=False)
+    ("up 9%" and "down 9%"). Of one kind means the same currency, percent and unit, and, when
+    both count a noun, the same noun; a row label is a subject, not a kind ("| Enterprise | 1.1% |"
+    and "| SMB | 3.4% |" may be traded)."""
+    if b.key() == q.key() or (b.val == q.val and _effective_dir(b) == _effective_dir(q)):
+        return False
+    if not _num_match(b, q, value=False, parts=False, noun=False):
+        return False
+    if b.words and q.words:
+        return _in(b.words[0], q.words) or _in(q.words[0], b.words)
+    return not b.words and not q.words or _num_match(b, q, value=False, parts=False)
 
 
 def lost_numbers(before, after):
@@ -1444,6 +1569,12 @@ def subject_negations(text):
 
 
 _BOUND_MORE = {"more", "less", "fewer", "greater", "longer", "later", "earlier"}
+# After "no", words that are no noun ("no longer", "no one", "no more") and verbs that end a
+# noun run ("no customer data left the EU").
+_NO_NOT_NOUN = _BOUND_MORE | {"one", "matter", "doubt", "way", "need", "sooner"}
+_PAST_VERB = {"left", "went", "came", "got", "made", "took", "saw", "ran", "met", "hit", "kept", "said",
+              "sent", "set", "was", "were", "is", "are", "has", "had", "will", "can", "may", "goes", "gets",
+              "runs", "ships", "leaves", "reached", "reaches", "needs", "needed"}
 
 
 def _scan(text):
@@ -1481,6 +1612,24 @@ def _scan(text):
                     # _num_parts), not a negation.
                     i += 2
                     continue
+                if lw == "no" and i < len(toks) and toks[i].lower() not in _NO_NOT_NOUN:
+                    # "No EU launch until Q3", "no customer data left": "no" negates its noun,
+                    # the last word of the run after it, as "will not launch" negates "launch".
+                    j, run = i, []
+                    while j < len(toks) and toks[j].lower() in ("a", "an", "the", "any"):
+                        j += 1
+                    while j < len(toks) and len(run) < 3:
+                        nw = toks[j].lower()
+                        if nw in stop or nw in NEG_SKIP or nw in NEG_CANCEL or _is_negator(nw) or len(nw) < 2 \
+                                or (run and (nw in _PAST_VERB or (nw.endswith("ed") and len(nw) > 4))):
+                            break
+                        run.append(toks[j])
+                        j += 1
+                    if run:
+                        for k, rw in enumerate(run):
+                            out.append((no, _stem(rw), rw, k == len(run) - 1))
+                        i, pending = j, 0
+                        continue
                 if _is_negator(w) or (lw in FAIL_TO and i < len(toks) and toks[i].lower() == "to"):
                     pending = 3
                     continue
@@ -1846,6 +1995,10 @@ class Sources:
                 for x in vals:
                     self.units.setdefault(x, set()).add(u)
                     self.unit_values.setdefault(u, set()).add(x)
+                # Every word of what it counts: "12 new customers" counts customers too.
+                for h in () if strong_unit(m) else _head_words(raw, _num_end(m)):
+                    for x in vals:
+                        self.units[x].add(h)
         scanned, self.subject_neg = _scan(raw)
         self.polarity = _polarity_counts(raw, None, scanned)
         self.negated = _negated_stems(self.polarity, self.subject_neg)
@@ -1915,6 +2068,10 @@ class Sources:
                     got |= v
             self._same_cache[unit] = got
         return got
+
+    def head_ok(self, keys, heads):
+        """A word of what the rewrite's number counts is one the sources count with it."""
+        return any(_same_unit(h, u) for k in keys for u in self.units.get(k, ()) for h in heads)
 
     def unit_ok(self, keys, unit):
         """A number with this unit is backed by the sources: the sources pair the number with
@@ -2113,12 +2270,17 @@ def _extract_line(items, no, line, names, lowers, header=False):
             show_end = m.end("noun")
         shown = work[m.start():show_end].strip()
         parts = _num_parts(work, m.start(), _num_end(m), m.group("sign"))
-        items.append((no, "percent" if pct else "number", shown, (keys, cur_of(m), parts), orig, unit_of(m)))
+        unit = unit_of(m)
+        if _YEAR.fullmatch(m.group("core") or "") and not (pct or suf or cur_of(m)):
+            # "In 2025 Stripe processed": a year counts nothing after it.
+            unit, shown = None, m.group(0).strip().split()[0]
+        heads = () if unit is None or strong_unit(m) else _head_words(work, _num_end(m))
+        items.append((no, "percent" if pct else "number", shown, (keys, cur_of(m), parts, heads), orig, unit))
         spans.append((m.start(), m.end("core") + len(pct or "") + len(suf or "")))
     work = _blank_spans(work, spans)
     spans = []
     for m in WORD_NUM.finditer(work):
-        key = ({str(word_value(m.group(1)))}, "", _num_parts(work, m.start(), m.end()))
+        key = ({str(word_value(m.group(1)))}, "", _num_parts(work, m.start(), m.end()), _head_words(work, m.end()))
         items.append((no, "number", m.group(0), key, orig,
                       _word_unit(work, m.end())))
         spans.append((m.start(), m.end()))
@@ -2179,8 +2341,11 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
         if kind == "date" and isinstance(key, list):
             ok = date_ok(key, srcs.dates) or srcs.has_text(item)
         elif kind in ("number", "percent") and isinstance(key, tuple):
-            keys, cur, parts = key
-            ok = (bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur) and srcs.unit_ok(keys, unit)
+            keys, cur, parts, heads = key
+            # What a number counts is read as verify reads it: "12 new customers" and "12
+            # customers" count customers, whichever of them is the source.
+            ok = (bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur)
+                  and (srcs.unit_ok(keys, unit) or srcs.head_ok(keys, heads))
                   and srcs.parts_ok(keys, parts))
         elif kind == "number":
             ok = bool(key & srcs.numbers)
@@ -2202,7 +2367,8 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
     # and review takes 3 days" in a source, the 14 and the 3 traded in the rewrite.
     for kind, a, b, q in swap_keepers(srcs.raw, rewrite, srcs.names(names)):
         no = rewrite.count("\n", 0, a.pos) + 1
-        own = [w for k, w in b.ctx.items() if k not in q.ctx]
+        own = [w for k, w in b.ctx.items() if k not in q.ctx and k not in a.ctx] or \
+            [w for k, w in b.ctx.items() if k not in q.ctx]
         new.append((no, kind, f'{a.shown} (swapped with {q.shown}: a source says it with "{own[0]}")',
                     lines[no - 1] if no <= len(lines) else ""))
     seen = set()
@@ -2259,7 +2425,7 @@ def context(line, item, width=CONTEXT_CHARS):
 
 def added_report(new, label, n_sources):
     if not new:
-        return [f"CLEAN: every number, date, name, quote and id in {label} is in one of the "
+        return [f"CLEAN: every number, date, name, quote and id read in {label} is in one of the "
                 f"{n_sources} source(s)."]
     seen, rows = {}, []
     for (no, kind, item, line) in new:
@@ -2276,4 +2442,10 @@ def added_report(new, label, n_sources):
         out.append(f"      | {context(line, item)}")
     out.append("Fix each: cut or correct it, or pass the source that holds it, or write "
                "[NEED SPECIFIC: what is missing]. Then rerun.")
+    nums = [item for (_n, kind, item, _l, _m) in rows if kind in ("number", "percent")
+            and "(swapped with" not in item]
+    if nums:
+        out.append("If a number is the source's own, reworded on purpose (\"12 customers\" for \"12 new "
+                   "customers\"), rerun with " + " ".join(f'--allow-drop "{v}"' for v in nums[:3])
+                   + " and tell the reader.")
     return out

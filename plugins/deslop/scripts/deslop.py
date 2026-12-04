@@ -19,7 +19,7 @@ Lint options: --json, --fix, --max-sentence N, --max-bullet N, --disable a,b, --
 Check options: --before FILE, --source FILE (repeatable), --floor N, --allow-drop TOKEN
   (repeatable), --grew "why it grew", --pass-mark N.
 Verify options: --floor N (default 0, off; "floor" in config.json), --allow-drop TOKEN, --grew "why".
-Facts options: --names A,B, --allow-drop WORD (a negation on WORD you changed on purpose).
+Facts options: --names A,B, --allow-drop TOKEN (a number or a negation word you changed on purpose).
 
 Exit: 0 clean or passed, 1 findings or failed, 2 usage or read error (verify: 2 did not shrink,
 3 usage error).
@@ -294,7 +294,7 @@ def cmd_facts(argv):
         text = _read_arg(argv[0])
         texts = F.read_sources(argv[1:])
     except (ValueError, OSError) as e:
-        print(f"deslop facts: {e}\nusage: deslop.py facts REWRITE SOURCE... [--names A,B] [--allow-drop WORD]", file=sys.stderr)
+        print(f"deslop facts: {e}\nusage: deslop.py facts REWRITE SOURCE... [--names A,B] [--allow-drop TOKEN]", file=sys.stderr)
         return 3
     names = F.known_names(cfg["known_names"] + extra.split(","))
     new = F.added(text, F.Sources(texts), names, tuple(allow))
@@ -456,6 +456,19 @@ def main(argv=None):
     if cmd == "learn":
         import deslop_learn as LL  # noqa: PLC0415
         return LL.main(rest)
+    if "-h" in rest or "--help" in rest:
+        # "deslop.py verify -h": the usage lines of that command, then where the rest is.
+        lines = [ln for ln in __doc__.splitlines() if ln.strip().startswith(f"deslop.py {cmd} ")
+                 or ln.strip() == f"deslop.py {cmd}" or (cmd == "lint" and ln.strip().startswith("deslop.py [lint]"))]
+        head = {"fix": "Lint", "score": "Lint"}.get(cmd, cmd.capitalize()) + " options:"
+        doc, opts = __doc__.splitlines(), []
+        for i, ln in enumerate(doc):
+            if ln.startswith(head):
+                opts.append(ln)
+                if i + 1 < len(doc) and doc[i + 1].startswith("  ") and "deslop.py" not in doc[i + 1]:
+                    opts.append(doc[i + 1])
+        print("\n".join(lines + opts + ["", "deslop.py --help lists every command and option."]))
+        return 0
     return {"lint": cmd_lint, "fix": lambda r: cmd_lint(r, "fix"), "score": lambda r: cmd_lint(r, "score"),
             "verify": cmd_verify, "facts": cmd_facts, "names": cmd_names, "check": cmd_check,
             "receipt": cmd_receipt, "rules": cmd_rules, "vale": cmd_vale, "hook": cmd_hook}[cmd](rest)
