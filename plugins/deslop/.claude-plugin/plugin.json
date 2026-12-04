@@ -1,7 +1,7 @@
 {
   "name": "deslop",
   "version": "0.3.0",
-  "description": "Cut AI voice from text and check its facts. Lints and scores prose 0 to 100 against a rule file you can extend, fixes the safe swaps, checks a rewrite's facts (The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed.), flags one thing called by two names, and learns from your corrections. An opt-in gate blocks a send or the end of a turn until the exact text has a passing receipt.",
+  "description": "Cut AI voice from text and check its facts. Lints and scores prose 0 to 100 against a rule file you can extend, fixes the safe swaps, checks a rewrite's facts, flags one thing called by two names, and learns from your corrections. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed. An opt-in gate blocks a send or the end of a turn until the exact text has a passing receipt.",
   "author": {
     "name": "guyproductmanagement-lab"
   },
