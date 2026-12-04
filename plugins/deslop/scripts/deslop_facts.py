@@ -17,7 +17,8 @@ acronym), double-quoted strings (somebody's own words never change), and negatio
 support SSO" turned into "supports SSO" is a changed fact.
 
 Both checks read a number with the noun after it. On the cut side, "40 teams" is kept only by a
-40 that still counts teams: a "40 seats" or "$40" left elsewhere does not keep it. On the added
+40 that still counts teams: a "40 seats" or "$40" left elsewhere does not keep it, and numbers
+are matched one to one, so one 40 never keeps two facts (see lost_numbers). On the added
 side, "4 minutes" in a source and "4 hours" or "19 minutes" in the rewrite is a swap, not a match.
 
 What none of this catches: a fact restated in other words, a changed verb with no number or
@@ -89,7 +90,7 @@ for _key, _forms in {
         "wk": "wk wks week weeks", "mo": "mo mos month months", "yr": "y yr yrs year years",
         "kb": "kb kib kilobyte kilobytes", "mb": "mb mib megabyte megabytes",
         "gb": "gb gib gigabyte gigabytes", "tb": "tb tib terabyte terabytes", "pb": "pb petabyte petabytes",
-        "x": "x", "ghz": "ghz", "mhz": "mhz", "khz": "khz", "hz": "hz", "kg": "kg", "g": "g",
+        "x": "x times", "ghz": "ghz", "mhz": "mhz", "khz": "khz", "hz": "hz", "kg": "kg", "g": "g",
         "km": "km", "m": "m", "cm": "cm", "mm": "mm", "kw": "kw", "w": "w", "ft": "ft"}.items():
     for _f in _forms.split():
         UNIT_CANON[_f] = _key
@@ -116,7 +117,19 @@ WORD_NUMBERS = {w: i for i, w in enumerate(
 WORD_NUMBERS.update({"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
                      "eighty": 80, "ninety": 90, "hundred": 100, "dozen": 12})
 del WORD_NUMBERS["zero"], WORD_NUMBERS["one"]
-WORD_NUM = re.compile(r"\b(" + "|".join(sorted(WORD_NUMBERS, key=len, reverse=True)) + r")\b", re.I)
+_TENS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+_ONES = {w: i for i, w in enumerate("one two three four five six seven eight nine".split(), 1)}
+# "twenty-five" and "twenty five" are one number, 25, not 20 and 5.
+WORD_NUM = re.compile(r"\b((?:" + "|".join(_TENS) + r")[- ](?:" + "|".join(_ONES) + r")|"
+                      + "|".join(sorted(WORD_NUMBERS, key=len, reverse=True)) + r")\b", re.I)
+
+
+def word_value(w):
+    """The value of a WORD_NUM match: "twenty-five" is 25, "dozen" is 12."""
+    parts = re.split(r"[- ]", w.lower())
+    if len(parts) == 2:
+        return WORD_NUMBERS[parts[0]] + _ONES[parts[1]]
+    return WORD_NUMBERS[parts[0]]
 SCALE = {"k": 1000, "K": 1000, "M": 10**6, "B": 10**9, "bn": 10**9,
          "thousand": 1000, "million": 10**6, "billion": 10**9}
 
@@ -502,56 +515,100 @@ def _near_unit(text, start, words=4):
 
 # --------------------------------------------------------------------------- numbers with their nouns
 #
-# A count is a number and what it counts: "40 teams" is not kept by the "40" in "40 seats" or
-# "$40". Each number carries its head (the word right after it, when that word names something),
-# and the words around it in its sentence. Two numbers of one value are the same fact when the
-# head of either is among the words around the other: "40 teams" and "40 engineering teams",
-# "4,212 rows" and "rows moved: 4,212", "3 business days" and "3 days". A bare number ("costs
-# 40.") is kept only by a bare one or one whose head was around it.
+# Each number in the before text is one fact: its value, its currency, unit, percent or ordinal
+# sign, and what it counts. What it counts is its head, the words right after it ("40 teams",
+# "3 of the bugs", "the 40-person team"), or, for a number with no head, its label: a table
+# row's first cell ("| Teams | 40 |") or the words before a colon ("Teams: 40"). Facts are
+# matched one to one against the numbers of the after text, so "40 teams across 40 cities" needs
+# two 40s and "2 points ... 2 points" needs two. An after number keeps a before fact when the
+# first word of either one's head or label is among the other's words: "40 engineering teams"
+# and "40 teams", "4,212 rows moved" and "Rows moved: 4,212". A number with neither keeps only
+# another with neither; it never borrows a noun that merely stands nearby.
 
 _SENT_END = re.compile(r"[.!?;|\n](?:\s|$)|\n")
-NEAR_BEFORE, NEAR_AFTER = 3, 4
+HEAD_WORDS = 3
+# Words after a number that say nothing about what it counts: "3 more", "40 or so", "all 40 of
+# them".
+NOT_COUNTED = {"so", "too", "each", "apiece", "total", "later", "ago", "earlier", "now", "again",
+               "plus", "minus", "over", "under", "about", "only", "just", "them", "us", "you", "which",
+               "who", "whom", "across", "into", "onto", "between", "among", "within", "without",
+               "around", "through", "during"}
+# Spellings of one thing counted.
+SAME_COUNT = {"people": "person", "persons": "person", "percentag": "point"}
+_OF_DET = {"the", "our", "their", "its", "your", "my", "his", "her", "these", "those", "all"}
+_HEAD_RUN = re.compile(r"[ \t]+([A-Za-z][A-Za-z'’ \t-]*)")
+_HYPHEN_HEAD = re.compile(r"-([A-Za-z]{2,})\b")
+_LABEL = re.compile(r"([A-Za-z][A-Za-z'’ \t-]*):[ \t]*$")
+# Ordinal words, read on the after side only, so "3rd release" may become "third release". On the
+# cut side they are left out: "first" and "second" are far more often plain words.
+ORDINAL_WORDS = {w: i for i, w in enumerate(
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth "
+    "fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(), 1)}
+ORDINAL_WORD = re.compile(r"\b(" + "|".join(ORDINAL_WORDS) + r")\b", re.I)
+# "One customer" counts one customer; "no one", "the one" and "one of them" count nothing.
+ONE = re.compile(r"\b(one)\b", re.I)
+_ONE_NOT = {"no", "any", "some", "every", "each", "the", "this", "that", "which", "anyone", "someone"}
+
+
+def _count_stem(w):
+    lw = w.lower()
+    return SAME_COUNT.get(lw) or _stem(lw)
+
+
+def _stop_word(lw):
+    return (lw in NOT_UNIT or lw in CUR_WORD or lw in NEG_SKIP or lw in NOT_COUNTED or lw in LEAD
+            or _is_negator(lw))
+
+
+def _head_words(text, pos):
+    """Stems of what the number ending at pos counts: up to three words after it, up to the first
+    word that counts nothing ("teams across" gives "team"); "of the" is passed over ("3 of the
+    bugs"); a hyphened noun counts ("40-person"). () when there is none."""
+    hy = _HYPHEN_HEAD.match(text, pos, pos + 40)
+    if hy:
+        return (_count_stem(hy.group(1)),)
+    run = _HEAD_RUN.match(text, pos, pos + 120)
+    if not run:
+        return ()
+    toks = run.group(1).split()
+    if toks and toks[0].lower() == "of":
+        toks = toks[1:]
+        while toks and toks[0].lower() in _OF_DET:
+            toks = toks[1:]
+    out = []
+    for t in toks:
+        t = t.strip("-'’")
+        if not t or _stop_word(t.lower()) or len(out) >= HEAD_WORDS:
+            break
+        out.append(_count_stem(t))
+    return tuple(out)
+
+
+def _label_words(text, start):
+    """Stems of a headless number's label: its table row's first cell, or the words before a
+    colon right before it ("Teams: 40"). () when there is none."""
+    ls = text.rfind("\n", 0, start) + 1
+    before = text[ls:start]
+    if before.lstrip().startswith("|"):
+        cells = before.split("|")
+        lab = cells[1] if len(cells) >= 3 else ""
+    else:
+        m = _LABEL.search(before[-80:])
+        lab = m.group(1) if m else ""
+    words_ = [w for w in _WORDS.findall(lab) if not _stop_word(w.lower())]
+    return tuple(_count_stem(w) for w in words_[-HEAD_WORDS:])
 
 
 class Num:
-    """One number as the fact check reads it: value, currency, unit, percent sign, head (the stem
-    of what it counts, or None) and near (stems of the words around it in its sentence)."""
-    __slots__ = ("val", "cur", "unit", "pct", "head", "near")
+    """One number as the fact check reads it."""
+    __slots__ = ("val", "cur", "unit", "pct", "ord", "words", "label", "shown", "bare")
 
-    def __init__(self, val, cur, unit, pct, head, near):
-        self.val, self.cur, self.unit, self.pct = val, cur, unit, pct
-        self.head, self.near = head, near
+    def __init__(self, val, cur, unit, pct, ord_, words, label, shown, bare):
+        self.val, self.cur, self.unit, self.pct, self.ord = val, cur, unit, pct, ord_
+        self.words, self.label, self.shown, self.bare = words, label, shown, bare
 
-
-def _context(text, start, end):
-    """Stems of the words around a number in its sentence: a few before it, a few after it."""
-    left = text[max(0, start - 60):start]
-    cut = None
-    for cut in _SENT_END.finditer(left):
-        pass
-    if cut:
-        left = left[cut.end():]
-    right = text[end:end + 80]
-    stop = _SENT_END.search(right)
-    if stop:
-        right = right[:stop.start()]
-    words_ = _WORDS.findall(left)[-NEAR_BEFORE:] + _WORDS.findall(right)[:NEAR_AFTER]
-    return frozenset(_stem(w) for w in words_ if len(w) > 1 or w.isupper())
-
-
-def _head(word):
-    """The stem of the word after a number when it may name what the number counts, else None."""
-    if not word or not word[:1].isalpha():
-        return None
-    lw = word.lower()
-    if lw in NOT_UNIT or lw in CUR_WORD or lw in NEG_SKIP or lw in NOT_COUNTED:
-        return None
-    return _stem(word)
-
-
-# Words after a number that say nothing about what it counts: "3 more", "40 or so", "2 ago".
-NOT_COUNTED = {"so", "too", "each", "apiece", "total", "later", "ago", "earlier", "now", "again",
-               "plus", "minus", "over", "under", "about", "only", "just"}
+    def key(self):
+        return (self.val, self.cur, self.unit, self.pct, self.ord, self.words, self.label)
 
 
 def _num_end(m):
@@ -562,56 +619,149 @@ def _num_end(m):
     return end
 
 
-def number_occurrences(text, near_units=False):
-    """[(shown, bare_shown, Num)] for every number in text, digits and words alike. shown is the
-    number with its head ("40 teams", "Three customers"); bare_shown is the number alone ("40",
-    "Three"), so --allow-drop "40" still waives "40 teams". near_units: a unit word among the
-    next few words counts as the number's unit, as the after side reads it ("3 business days")."""
+def _fact_spans_blanked(text):
+    """text with every date blanked to spaces: a date is its own fact, compared by value, and its
+    digits are no counts."""
+    return dict(FACTS)["date"].sub(lambda m: " " * len(m.group(0)), text)
+
+
+def number_occurrences(text, after=False):
+    """[Num] for every number in text: digits, number words ("twenty-five"), and "one" when it
+    counts a noun. after: the side being searched, which also reads a unit word among the next
+    few words ("three to five weeks") and ordinal words ("third")."""
+    text = _fact_spans_blanked(LIST_MARKS.sub(lambda m: m.group(1) + " " * len(m.group(2)), text))
     out = []
+
+    def add(start, end, val, cur, unit, pct, ord_, bare):
+        words_ = _head_words(text, end)
+        label = () if words_ else _label_words(text, start)
+        if after and not unit:
+            unit = _near_unit(text, start)
+        if words_:
+            run = _HYPHEN_HEAD.match(text, end) or _HEAD_RUN.match(text, end)
+            first = run.group(1).split()[0] if run and run.group(1).split() else ""
+            shown = text[start:end] + ("-" if text[end:end + 1] == "-" else " ") + first if first else bare
+        elif label:
+            shown = f"{bare} ({' '.join(label)})"
+        else:
+            shown = bare
+        out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare))
+
     for m in VNUMBER.finditer(text):
-        bare = _num_shown(m)
-        unit = strong_unit(m)
         suf = m.group("suf")
-        glued = suf and suf not in SCALE_SUF and suf.lower() not in ORDINAL
-        head = unit if glued else _head(m.group("noun"))
-        shown = m.string[m.start():m.end("noun")].strip() if head and not glued else bare
-        if near_units and not unit:
-            unit = _near_unit(text, m.start())
-        out.append((shown, bare, Num(_vvalue(m), cur_of(m), unit, bool(m.group("pct")), head,
-                                     _context(text, m.start(), _num_end(m)))))
+        ord_ = bool(suf and suf.lower() in ORDINAL)
+        add(m.start(), _num_end(m), _vvalue(m), cur_of(m), strong_unit(m), bool(m.group("pct")), ord_,
+            text[m.start():_num_end(m)].strip())
     for m in WORD_NUM.finditer(text):
-        nxt = re.match(r"[ \t]+([A-Za-z][\w-]*)", text[m.end():m.end() + 40])
-        word = nxt.group(1) if nxt else None
-        unit = UNIT_CANON.get(word.lower()) if word else None
-        if near_units and not unit:
-            unit = _near_unit(text, m.start())
-        head = _head(word)
-        cur = CUR_WORD.get(word.lower(), "") if word else ""
-        bare = m.group(0)
-        shown = f"{bare} {word}" if head else bare
-        out.append((shown, bare, Num(str(WORD_NUMBERS[m.group(1).lower()]), cur, unit, False, head,
-                                     _context(text, m.start(), m.end()))))
+        nxt = re.match(r"[ \t]+([A-Za-z]+)", text[m.end():m.end() + 40])
+        word = nxt.group(1).lower() if nxt else ""
+        add(m.start(), m.end(), str(word_value(m.group(1))), CUR_WORD.get(word, ""), UNIT_CANON.get(word),
+            False, False, m.group(0))
+    for m in ONE.finditer(text):
+        prev = _WORDS.findall(text[max(0, m.start() - 20):m.start()])
+        if prev and prev[-1].lower() in _ONE_NOT:
+            continue
+        if not _head_words(text, m.end()):
+            continue
+        add(m.start(), m.end(), "1", "", None, False, False, m.group(0))
+    if after:
+        for m in ORDINAL_WORD.finditer(text):
+            add(m.start(), m.end(), str(ORDINAL_WORDS[m.group(1).lower()]), "", None, False, True, m.group(0))
     return out
 
 
-def _in(stem, near):
-    return stem is not None and any(_same_unit(stem, n) for n in near)
+def _in(stem, words_):
+    return any(_same_unit(stem, w) for w in words_)
 
 
 def _num_match(b, a):
-    """Is the after number a the same fact as the before number b? The same value, currency and
-    percent sign; the same unit when b has one; else the same thing counted: the head of either
-    is among the words around the other, or neither has a head."""
-    if a.cur != b.cur or a.pct != b.pct:
+    """Can the after number a keep the before fact b? The same value, currency, percent and
+    ordinal sign; the same unit when b has one; else the same thing counted (see the section
+    note)."""
+    if (a.val, a.cur, a.pct, a.ord) != (b.val, b.cur, b.pct, b.ord):
         return False
     if b.unit:
         return a.unit == b.unit
-    if b.head is None and a.head is None:
+    bw, aw = b.words or b.label, a.words or a.label
+    if not bw and not aw:
         return True
-    return _in(b.head, a.near) or _in(a.head, b.near)
+    if not bw or not aw:
+        return False
+    return _in(aw[0], bw) or _in(bw[0], aw)
+
+
+def _max_match(bcls, acls):
+    """How many of each before class [rep, count] the after classes keep, one to one: a max flow
+    from the before classes to the after classes they can match. Equal numbers form one class, so
+    the graph stays small even on a long table."""
+    import collections  # noqa: PLC0415
+    nb = len(bcls)
+    src, sink = nb + len(acls), nb + len(acls) + 1
+    cap, adj = {}, [[] for _ in range(sink + 1)]
+
+    def edge(u, v, c):
+        if (u, v) not in cap:
+            adj[u].append(v)
+            adj[v].append(u)
+        cap[(u, v)] = cap.get((u, v), 0) + c
+        cap.setdefault((v, u), 0)
+
+    for i, (rep, n) in enumerate(bcls):
+        edge(src, i, n)
+        for j, (arep, _m) in enumerate(acls):
+            if _num_match(rep, arep):
+                edge(i, nb + j, n)
+    for j, (_arep, m) in enumerate(acls):
+        edge(nb + j, sink, m)
+    while True:
+        prev, queue = {src: None}, collections.deque([src])
+        while queue and sink not in prev:
+            u = queue.popleft()
+            for v in adj[u]:
+                if v not in prev and cap[(u, v)] > 0:
+                    prev[v] = u
+                    queue.append(v)
+        if sink not in prev:
+            break
+        amount, v = None, sink
+        while prev[v] is not None:
+            c = cap[(prev[v], v)]
+            amount = c if amount is None else min(amount, c)
+            v = prev[v]
+        v = sink
+        while prev[v] is not None:
+            u = prev[v]
+            cap[(u, v)] -= amount
+            cap[(v, u)] += amount
+            v = u
+    return [n - cap[(src, i)] for i, (_rep, n) in enumerate(bcls)]
+
+
+def lost_numbers(before, after):
+    """[(shown, bare)] for each number fact of BEFORE that no number of AFTER keeps, matched one to
+    one. A fact said n times that AFTER keeps fewer times is shown with how many went."""
+    bclasses, aclasses = {}, {}
+    for n in number_occurrences(before):
+        c = bclasses.setdefault(n.key(), [n, 0])
+        c[1] += 1
+    for n in number_occurrences(after, after=True):
+        c = aclasses.setdefault(n.val, {}).setdefault(n.key(), [n, 0])
+        c[1] += 1
+    by_val = {}
+    for k, c in bclasses.items():
+        by_val.setdefault(k[0], []).append(c)
+    out = []
+    for val, bcls in by_val.items():
+        acls = list(aclasses.get(val, {}).values())
+        kept = _max_match(bcls, acls) if acls else [0] * len(bcls)
+        for (rep, n), k in zip(bcls, kept):
+            if k < n:
+                out.append((rep.shown if n == 1 else f"{rep.shown} ({n - k} of {n} gone)", rep.bare))
+    return out
 
 
 NAME_TOKENS = re.compile(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*")
+_VERSION_WORD = re.compile(r"(?i)\bversion[ \t]+(\d+(?:\.\d+)*)\b")
 
 
 class AfterIndex:
@@ -620,9 +770,6 @@ class AfterIndex:
 
     def __init__(self, after_n, longest_name=1):
         self.text = after_n
-        self.nums = {}
-        for _shown, _bare, num in number_occurrences(after_n, near_units=True):
-            self.nums.setdefault(num.val, []).append(num)
         self.names, self.lower_names = set(), set()
         n = max(1, min(longest_name, 12))
         for run in NAME_TOKENS.finditer(after_n):
@@ -635,20 +782,23 @@ class AfterIndex:
         for kind in ("id", "date", "version"):
             rx = dict(FACTS)[kind]
             self.tokens[kind] = {x.group(0).strip().lower() for x in rx.finditer(after_n)}
-
-    def number_kept(self, num):
-        """Does a number of the after text keep this before number? See _num_match."""
-        return any(_num_match(num, a) for a in self.nums.get(num.val, ()))
+        # "Version 2.1" keeps "v2.1".
+        self.tokens["version"] |= {"v" + x.group(1) for x in _VERSION_WORD.finditer(after_n)}
+        # Dates by value, as the added-fact check reads them: "3 March 2026" and "2026-03-03"
+        # keep "March 3, 2026".
+        self.dates = set()
+        for h in date_hits(after_n):
+            self.dates.update(h[3])
 
     def present(self, kind, value):
-        """Is this fact in the after text? A number (a Num) or a name must stand as its own
-        token: "3" inside "2030" or "EU" inside "EUR" is not the same fact. A number needs the
-        same currency ("$5" is not "5 cents"), the same unit ("16GB" is not "16MB"; "3 days" may
-        become "3 business days") and the same thing counted ("40 teams" is not "40 seats"). A
-        one-word name may change case: "Ship it" can become "we ship"."""
-        if kind == "number":
-            return self.number_kept(value)
+        """Is this fact in the after text? A name must stand as its own token: "EU" inside "EUR"
+        is not the same fact. A one-word name may change case: "Ship it" can become "we ship". A
+        date may change its form. Numbers are matched one to one by lost_numbers()."""
         v = _norm(value)
+        if kind == "date":
+            hits = date_hits(v)
+            if hits and date_ok(hits[0][3], self.dates):
+                return True
         if kind == "name":
             if v in self.names:
                 return True
@@ -909,18 +1059,10 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # name, so cutting it as advised is not a lost fact.
     import deslop_lint as L  # noqa: PLC0415
     fb = fact_set(before, known, L.cut_word_starts(before))
-    # Numbers are read with what they count, one fact per number and noun: "40 teams" and
-    # "40 seats" are two facts, and one does not keep the other.
-    nums = {}
-    for shown, bare, num in number_occurrences(LIST_MARKS.sub(lambda m: m.group(1) + " " * len(m.group(2)),
-                                                              before)):
-        if shown in nums:
-            nums[shown][1].near = nums[shown][1].near | num.near
-        else:
-            nums[shown] = (bare, num)
+    # Numbers are read with what they count and matched one to one: "40 teams" and "40 seats"
+    # are two facts, and one does not keep the other.
     fb.pop("number", None)
-    if nums:
-        fb["number"] = set(nums)
+    lost_nums = dict(lost_numbers(before, after))
     longest = max((len(n.split()) for n in fb.get("name", ())), default=1)
     idx = AfterIndex(_norm(after), longest)
     lost_total = 0
@@ -930,16 +1072,21 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     if flips:
         fb["negation"] = set(flips)
     lost_by = {kind: sorted(fb[kind]) if kind == "negation" else
-               sorted(v for v in fb[kind] if not idx.present(kind, nums[v][1] if kind == "number" else v))
-               for kind in fb}
+               sorted(v for v in fb[kind] if not idx.present(kind, v)) for kind in fb}
+    if lost_nums:
+        lost_by["number"] = list(lost_nums)
     # A number or name inside a lost id, date, link or quote ("123" in "ABC-123") is the same loss,
     # reported once, under the bigger fact.
     inner = _inner_tokens([v for k, vs in lost_by.items()
                            if k not in ("number", "name") and not k.startswith("negation") for v in vs])
+    # A month is part of its date, kept or lost with it: "March 3, 2026" written "2026-03-03"
+    # has not lost a name "March".
+    months = _inner_tokens(fb.get("date", ()))
     for kind in ("number", "name"):
         if kind in lost_by:
             lost_by[kind] = [v for v in lost_by[kind] if v not in inner
-                             and not (kind == "number" and nums[v][0] in inner)]
+                             and not (kind == "name" and v in months)
+                             and not (kind == "number" and lost_nums[v] in inner)]
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -953,7 +1100,7 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
             tok = negation_waived(flips[v], allow_drop) if kind.startswith("negation") else None
             tok = tok or _allowed(v, allow_drop)
             if tok is None and kind == "number":
-                tok = _allowed(nums[v][0], allow_drop)
+                tok = _allowed(lost_nums[v], allow_drop)
             if tok is None:
                 kept.append(v)
             else:
@@ -1112,8 +1259,15 @@ class Sources:
             v = num_value(m.group(0))
             if v is not None:
                 self.numbers.add(v)
-        for m in WORD_NUM.finditer(raw):
-            self.numbers.add(str(WORD_NUMBERS[m.group(1).lower()]))
+        # "One customer" in a source backs "1 customer" in a rewrite.
+        ones = [m for m in ONE.finditer(raw) if _head_words(raw, m.end())]
+        for m in list(WORD_NUM.finditer(raw)) + ones:
+            v = "1" if m in ones else str(word_value(m.group(1)))
+            self.numbers.add(v)
+            u = _word_unit(raw, m.end())
+            if u:
+                self.units.setdefault(v, set()).add(u)
+                self.unit_values.setdefault(u, set()).add(v)
         self.dates = set()
         for ln in raw.splitlines():
             for h in date_hits(ln):
@@ -1163,6 +1317,20 @@ class Sources:
         # No other value goes with this unit: keys holds at most two values, so test the size
         # first instead of building a set difference over a long table's values.
         return not seen_with_value and len(others) <= len(keys) and others <= set(keys)
+
+
+def _word_unit(text, end):
+    """The unit of a number word, as unit_of() reads one after digits: "two weeks" gives "wk",
+    "two customers" gives "custom", "two of them" gives None."""
+    nxt = re.match(r"[ \t]+([A-Za-z][\w-]*)", text[end:end + 40])
+    if not nxt:
+        return None
+    w = nxt.group(1).lower()
+    if w in UNIT_CANON:
+        return UNIT_CANON[w]
+    if w in NOT_UNIT or w in CUR_WORD:
+        return None
+    return _stem(w)
 
 
 def cur_of(m):
@@ -1233,7 +1401,9 @@ def _vvalue(m):
 
 
 def _same_unit(a, b):
-    """Stems that name one unit: equal, or one a prefix of the other ("min" and "minut")."""
+    """Stems that name one unit: equal, one a prefix of the other ("min" and "minut"), or two
+    names for one thing ("people" and "person", "percentage points" and "points")."""
+    a, b = SAME_COUNT.get(a, a), SAME_COUNT.get(b, b)
     if a == b:
         return True
     short, long_ = sorted((a, b), key=len)
@@ -1331,7 +1501,8 @@ def _extract_line(items, no, line, names, lowers):
     work = _blank_spans(work, spans)
     spans = []
     for m in WORD_NUM.finditer(work):
-        items.append((no, "number", m.group(0), {str(WORD_NUMBERS[m.group(1).lower()])}, orig, None))
+        items.append((no, "number", m.group(0), ({str(word_value(m.group(1)))}, ""), orig,
+                      _word_unit(work, m.end())))
         spans.append((m.start(), m.end()))
     work = _blank_spans(work, spans)
     spans = []

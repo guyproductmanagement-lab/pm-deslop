@@ -102,7 +102,9 @@ What sets it apart from a banlist:
 - A learning loop that unlearns: unused rules expire and overridden rules retire
 - A new rule that fires on your own writing never goes live
 
-The fact checks compare tokens, not meaning. They see numbers with their currency, unit and what they count (`$5` is not `5 cents`, `16GB` is not `16MB`, `40 teams` is not `40 seats`, `3` is `three`), dates, ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO". A sentence cut whole, with no number, name, date, id, version, link, path or quote in it, is not checked, and its negation goes with it: cutting "The export was not fast." passes. A claim restated in other words, or a changed verb with no number or negation on it, gets past them too.
+The fact checks compare tokens, not meaning. They see numbers with their currency, unit and what they count (`$5` is not `5 cents`, `16GB` is not `16MB`, `40 teams` is not `40 seats`, `3` is `three`, `25` is `twenty-five`), dates in any form (`March 3, 2026` is `2026-03-03`), ids, versions (`v3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO". A sentence cut whole, with no number, name, date, id, version, link, path or quote in it, is not checked, and its negation goes with it: cutting "The export was not fast." passes. A claim restated in other words, or a changed verb with no number or negation on it, gets past them too.
+
+Each number is one fact, matched one to one: "40 teams across 40 cities" needs two 40s, and a count said twice needs both copies. What a number counts is the noun after it ("40 teams", "3 of the bugs", "the 40-person team"), or, with none, its label: a table row's first cell or the words before a colon ("Teams: 40"). A number keeps a count of the same noun only, never one that merely stands near it, so "Three customers asked and two churned" turned into "Two customers asked and three churned" is two lost facts. Two known false alarms fail safe: a count reworded so its noun is gone ("all 40 of them" for "our 40 enterprise teams") is reported as lost, and `--allow-drop "40"` clears it. One known gap: ordinal words on the cut side ("we finished third") are not read, since "first" and "second" are mostly plain words; `3rd` is read, and "3rd" may become "third".
 
 How the cut side decides a capitalised word is a name:
 
@@ -178,6 +180,7 @@ deslop keeps its receipts, salt, corrections, learned rules and accepted text in
 | `deslop.py rules [--json]` | Every rule that runs, with level, weight and whether it fixes | 0 |
 | `deslop.py vale OUT_DIR [--learned]` | Export the phrase rules as a Vale style | 0 |
 | `deslop.py learn ...` | The learning loop, below | |
+| `deslop.py --version` | The plugin version, read from `plugin.json` | 0 |
 
 Lint options: `--json`, `--fix`, `--score`, `--pass-mark N`, `--max-sentence N`, `--max-bullet N`, `--disable a,b`, `--lines 3,7-12`, `--format md|html`, `--rules FILE`, `--no-learned`, `--no-record`, `--store DIR`.
 

@@ -407,10 +407,85 @@ class FactParity(unittest.TestCase):
                               ("It takes 3 business days to ship it to you.", "It takes 3 days."),
                               ("Three customers asked for it.", "3 customers asked."),
                               ("The plan costs $40.", "The plan costs $40 a seat."),
-                              ("We serve 40 teams. The plan has 40 seats.", "40 seats, 40 teams.")):
+                              ("We serve 40 teams. The plan has 40 seats.", "40 seats, 40 teams."),
+                              ("We serve 40 teams.", "Teams served: 40."),
+                              ("We serve 40 teams.", "We serve 40 of our teams."),
+                              ("We fixed 3 bugs.", "We fixed 3 of the bugs."),
+                              ("| Teams | 40 |\n| --- | --- |\n", "We serve 40 teams."),
+                              ("The 40-person team shipped it.", "The team of 40 people shipped it."),
+                              ("Churn fell 2 points.", "Churn fell 2 percentage points."),
+                              ("The rollout takes 3-5 weeks.", "The rollout takes three to five weeks."),
+                              ("We grew from 10 to 40 teams.", "We grew to 40 teams, from 10."),
+                              ("- 3 regions\n- 40 teams\n", "We serve 40 teams in 3 regions.")):
             with self.subTest(after=after):
                 ok, rows = lost(before, after)
                 self.assertTrue(ok, rows)
+
+    def test_each_count_needs_its_own_number_with_its_own_noun(self):
+        """Every number is one fact, matched one to one: a number with its own noun never keeps a
+        count of another noun that only stands near it, and one copy never keeps two."""
+        table = "| Metric | Value |\n| --- | --- |\n| Teams | 40 |\n| Seats | 40 |\n"
+        cases = [
+            ("C3", "Three customers asked and two churned.", "Two customers asked and three churned."),
+            ("A19", "We serve 40 teams across 40 cities.", "We serve teams across 40 cities."),
+            ("B5", "We serve 40 teams across 40 cities and 3 regions.",
+             "We serve teams in 40 cities across 3 regions."),
+            ("B8", "The pilot ran 6 weeks with 6 teams.", "The pilot ran 6 weeks with teams."),
+            ("A2", "Three customers asked for the export. We fixed 3 bugs customers reported.",
+             "We fixed 3 bugs customers reported."),
+            ("A18", "Five customers churned and five renewed.", "Five customers renewed."),
+            ("A22", "The export writes 4,212 rows. The table has 4,212 columns, rows aside.",
+             "The table has 4,212 columns, rows aside."),
+            ("table", table, "| Metric | Value |\n| --- | --- |\n| Seats | 40 |\n"),
+            ("table swap", table, "| Metric | Value |\n| --- | --- |\n| Seats | 40 |\n| Desks | 40 |\n"),
+            ("list", "- Teams: 40\n- Seats: 40\n", "- Seats: 40\n"),
+            ("list swap", "- Teams: 40\n", "- Seats: 40\n"),
+            ("B4", "We serve 40 teams in 12 cities.", "We serve 12 teams in 40 cities."),
+            ("C1", "We have 40 teams and 12 seats.", "We have 12 teams and 40 seats."),
+            ("B1", "Revenue grew 2 points and churn fell 2 points.", "Revenue grew 2 points."),
+        ]
+        for name, before, after in cases:
+            with self.subTest(case=name):
+                ok, rc, lines = F.verify(before, after, floor=0)
+                self.assertEqual(rc, 1, lines)
+                self.assertTrue(any(x.startswith("LOST number") for x in lines), lines)
+        ok, rows = lost("Revenue grew 2 points and churn fell 2 points.", "Revenue grew 2 points.")
+        self.assertIn("    2 points (1 of 2 gone)", rows)
+
+    def test_a_date_number_word_or_version_in_another_form_is_kept(self):
+        for before, after in (("It ships on March 3, 2026.", "It ships on 3 March 2026."),
+                              ("It ships on March 3, 2026.", "It ships on 2026-03-03."),
+                              ("We onboarded twenty-five customers.", "We onboarded 25 customers."),
+                              ("We onboarded 25 customers.", "We onboarded twenty-five customers."),
+                              ("1 customer asked for it.", "One customer asked for it."),
+                              ("One customer asked for it.", "1 customer asked for it."),
+                              ("Our 3rd release fixed it.", "Our third release fixed it."),
+                              ("It is 10x faster.", "It is 10 times faster."),
+                              ("The v2.1 API is live.", "Version 2.1 of the API is live.")):
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertTrue(ok, rows)
+                self.assertEqual(new_facts(after, before), [])
+        # Still facts: a cut date, "twenty-five" with 25 staff left, "one" counting a noun.
+        for before, after in (("It ships on March 3. We have 3 regions.", "It ships soon. We have 3 regions."),
+                              ("We onboarded twenty-five customers. We have 25 staff.",
+                               "We onboarded customers. We have 25 staff."),
+                              ("One customer asked. We fixed 1 bug.", "We fixed 1 bug."),
+                              ("Our 3rd release fixed it. We have 3 regions.", "Our release fixed it. We have 3 regions.")):
+            with self.subTest(after=after):
+                ok, rows = lost(before, after)
+                self.assertFalse(ok, rows)
+        # "No one" and "one of them" count nothing.
+        ok, rows = lost("No one replied. One of them left.", "Nobody replied. One left.")
+        self.assertFalse(any("number" in r for r in rows), rows)
+
+    def test_known_false_alarms_clear_with_allow_drop(self):
+        """As the README says: a count reworded to lose its noun, or an ordinal word on the cut
+        side, is not read; --allow-drop clears the first, the second is not checked."""
+        before, after = "Our 40 enterprise teams renewed.", "Our enterprise teams renewed, all 40 of them."
+        self.assertFalse(lost(before, after)[0])
+        self.assertTrue(lost(before, after, allow_drop=("40",))[0])
+        self.assertTrue(lost("We finished third in the bake-off. We have 3 regions.", "We have 3 regions.")[0])
 
     def test_a_contraction_at_a_sentence_start_is_no_name(self):
         ok, rows = lost("Thanks for the update. Don't hesitate to reach out. We shipped it.", "We shipped it.")
