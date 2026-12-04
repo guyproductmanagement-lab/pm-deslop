@@ -3,7 +3,7 @@
 [![CI](https://github.com/guyproductmanagement-lab/deslop/actions/workflows/ci.yml/badge.svg)](https://github.com/guyproductmanagement-lab/deslop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-deslop cuts AI voice from text without losing a fact. Unlike a banlist, it checks every rewrite for a dropped or invented fact, and a send gate holds the text until that exact text has passed.
+deslop cuts AI voice from text and checks the rewrite's facts. Unlike a banlist, it checks each number with its sign, unit, bound, rate, direction and subject, and each name, date, id, version, link, path and quote, for one dropped, changed or invented. It reads words, not meaning, so it can miss a change; [What it does](#what-it-does) lists the known gaps. A send gate holds the text until that exact text has passed.
 
 ## Example
 
@@ -42,7 +42,7 @@ The nightly export for Brightwater Labs now finishes in 4 minutes, down from 19.
 [NEED SPECIFIC: how many customers asked for it]
 ```
 
-`deslop.py check after.md --before before.md --source ticket-notes.md` confirms that every fact survived, but it refuses a receipt while the gap is open:
+`deslop.py check after.md --before before.md --source ticket-notes.md` finds no checked fact lost or invented, but it refuses a receipt while the gap is open:
 
 ```text
 PLACEHOLDER: a gap is still open: [NEED SPECIFIC: how many customers asked for it]
@@ -50,7 +50,7 @@ after.md:1:165: error placeholder: placeholder left in the text: "[NEED SPECIFIC
 score 90/100 (1 finding(s), 34 words): FAIL, 1 error-level finding(s)
 verify: words 68 -> 33, cut 51.5% (all text)
 verify: prose words 68 -> 33, cut 51.5% (outside > lines and quotes; no cut floor set)
-verify: PASSED: 51.5% out, every fact still present.
+verify: PASSED: 51.5% out, every checked fact still present.
 facts: CLEAN: every number, date, name, quote and id in after.md is in one of the 2 source(s).
 NO RECEIPT: fix what is listed above, then run check again.
 ```
@@ -85,32 +85,33 @@ py -3 ../scripts/deslop.py check after-final.md --before before.md --source tick
 
 On your own text, run the same commands with your file in place of `before.md`, and your original as `--before`.
 
-`score` lists what reads as AI voice and gives a 0 to 100 score. `check --before` also confirms the rewrite kept every fact of the original. The defaults stay quiet on ordinary writing; [Opt-in rules](#opt-in-rules-and-the-strict-preset) turn on a stricter house style.
+`score` lists what reads as AI voice and gives a 0 to 100 score. `check --before` also checks the rewrite against the original: each number with its sign, unit, bound, rate, direction and subject, and each name and date. The defaults stay quiet on ordinary writing; [Opt-in rules](#opt-in-rules-and-the-strict-preset) turn on a stricter house style.
 
 ## What it does
 
-deslop cuts AI voice from text without losing a fact. It lints and scores prose, fixes the swaps that cannot change meaning, and checks that a rewrite kept every fact and invented none. It learns from your corrections and forgets the rules that stop earning their place. As a Claude Code plugin, it can also refuse to let a text leave the session until that exact text has passed.
+deslop cuts AI voice from text and checks the facts of the rewrite. It lints and scores prose, fixes the swaps that cannot change meaning, and checks that a rewrite dropped, changed and invented none of the facts it reads: each number with its sign, unit, bound, rate, direction and subject, and each name, date, id, version, link, path and quote. It reads words, not meaning; the gaps it knows of are listed below. It learns from your corrections and forgets the rules that stop earning their place. As a Claude Code plugin, it can also refuse to let a text leave the session until that exact text has passed.
 
 It is one folder of Python with no dependencies, so it runs alone as a CLI too.
 
 What sets it apart from a banlist:
 
-- Fact checks in both directions: a cut may not drop or change a number (with its sign, bound, rate, currency, unit and what it counts), date, id, version, name, link, path or quote, swap two values between two subjects, or flip a negation
-- A rewrite may not add a fact that no source holds, pair a number with another noun ("4 hours" where the source says "4 minutes") or another sign, bound or rate, or trade two of a source's values between their subjects
+- Fact checks in both directions: a cut may not drop or change a number (with its sign, direction, bound, rate, order, currency, unit and what it counts), date, id, version, name, link, path or quote, trade two values, names or dates between two subjects, or flip a negation
+- A rewrite may not add a fact that no source holds, pair a number with another noun ("4 hours" where the source says "4 minutes") or another sign, direction, bound, rate or order, or trade two of a source's values, names or dates between their subjects
 - A send gate: `check` writes a receipt keyed by a hash of the text
 - A hook holds a send, a clipboard copy or the end of a turn until the text has that receipt
 - A learning loop that unlearns: unused rules expire and overridden rules retire
 - A new rule that fires on your own writing never goes live
 
-The fact checks compare tokens, not meaning. They see numbers with their sign, bound, rate, currency, unit and what they count (`-2%` is not `2%`, `at least 5` is not `5`, `$49 a month` is not `$49 a year`, `$5` is not `5 cents`, `16GB` is not `16MB`, `40 teams` is not `40 seats`, `3` is `three`, `25%` is `twenty-five percent`), dates in any form (`March 3, 2026` is `2026-03-03`), ids, versions (`v3` is `Version 3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO". A sentence cut whole, with no number, name, date, id, version, link, path or quote in it, is not checked, and its negation goes with it: cutting "The export was not fast." passes. A claim restated in other words, or a changed verb with no number or negation on it, gets past them too.
+The fact checks compare tokens, not meaning. They see numbers with their sign, direction, bound, rate, order, currency, unit, what they count and what they are said of (`-2%` is not `2%`, `up 5%` is not `down 5%`, `at least 5` is not `5`, `from 31% to 38%` is not `from 38% to 31%`, `$49 a month` is not `$49 a year`, `$5` is not `5 cents`, `16GB` is not `16MB`, `40 teams` is not `40 seats`, `3` is `three`, `25%` is `twenty-five percent`), dates in any form (`March 3, 2026` is `2026-03-03`), ids, versions (`v3` is `Version 3`), links, paths, quotes, names and negation ("not", "never", "lacks", "without", "fails to", "unsupported"). "Nothing", "nobody", "no one" and "none" negate the rest of their clause, so "Nothing on your end caused the charge" matches "The charge was not caused by anything on your end". A negation is checked for a flip: "does not support SSO" turned into "supports SSO". A sentence cut whole, with no number, name, date, id, version, link, path or quote in it, is not checked, and its negation goes with it: cutting "The export was not fast." passes. A claim restated in other words, or a changed verb with no number or negation on it, gets past them too.
 
-Each number is one fact, matched one to one: "40 teams across 40 cities" needs two 40s, and a count said twice needs both copies. What a number counts is the noun after it ("40 teams", "3 of the bugs", "the 40-person team"), or, with none, its label: a table row's first cell or the words before a colon ("Teams: 40"). A number keeps a count of the same noun only, never one that merely stands near it, so "Three customers asked and two churned" turned into "Two customers asked and three churned" is two lost facts. A "Label: N" line and a sentence holding the label's words say the same number ("Budget: $120,000" and "The budget is $120,000."). A number also holds the words that change its meaning while its digits stay: its sign (`-2%`, `+2%`, `±2%`, "minus 3"; a minus may become a down word, "down 2%"), a direction when both sides state one ("down 2%" is not "up 2%"), a bound ("at least 5", "up to 5", "more than 40", "roughly 40", "4.2 or later", "10+"; "about", "around", "over", "under", "above" and "below" count only against another bound, since they are often other words, as in "talked about 3 bugs"), and a rate ("per seat per month"; "a month", "/month" and "monthly" are "per month"). Two values traded between two subjects are lost: "Onboarding takes 14 days and security review takes 3 days" with the 14 and the 3 swapped, or two dates swapped between two list rows. The subject is the other words of the clause each value sits in. Known false alarms fail safe, and `--allow-drop` with the number as the report shows it clears each: a count reworded so its noun is gone ("all 40 of them" for "our 40 enterprise teams", "the EU has 40" for "40 teams"), cleared with `--allow-drop "40"`; a minus said as a noun ("a 2% drop" for "-2%"), cleared with `--allow-drop "-2%"`; a label line for a number whose sentence holds more than three numbers in one clause. Known gaps: ordinal words on the cut side ("we finished third") are not read, since "first" and "second" are mostly plain words (`3rd` is read, and "3rd" may become "third"); two values swapped with no words of their own next to them pass ("Onboarding and review take 14 days and 3 days" turned into "... 3 days and 14 days"); a direction is read only from a word right before the number ("up", "down", "rose", "fell", "grew", "dropped" and a few more).
+Each number is one fact, matched one to one: "40 teams across 40 cities" needs two 40s, and a count said twice needs both copies. What a number counts is the noun after it ("40 teams", "3 of the bugs", "the 40-person team"), or, with none, its label: a table row's first cell or the words before a colon ("Teams: 40"). A number keeps a count of the same noun only, never one that merely stands near it, so "Three customers asked and two churned" turned into "Two customers asked and three churned" is two lost facts. A "Label: N" line and a sentence holding the label's words say the same number ("Budget: $120,000" and "The budget is $120,000."). A number also holds the words that change its meaning while its digits stay: its sign (`-2%`, `+2%`, `±2%`, "minus 3"; a minus may become a down word, "down 2%"), a direction when both sides state one ("down 2%" is not "up 2%"), a bound ("at least 5", "up to 5", "more than 40", "no more than 4", "a minimum of 3", "roughly 40", "4.2 or later", "iOS 17 and later", "10+"; "about", "around", "over", "under", "above" and "below" count only against another bound, since they are often other words, as in "talked about 3 bugs"), a rate ("per seat per month"; "a month", "/month" and "monthly" are "per month"), and its order in "from X to Y" or "X to Y" when both sides state one. Two values traded between two subjects are lost: "Onboarding takes 14 days and security review takes 3 days" with the 14 and the 3 swapped, "EU revenue rose 5% and US revenue fell 5%" with the directions swapped, two names traded ("Priya owns billing and Marco owns search", two owners in a list), or two dates traded between two list or table rows. The subject is the other words of the clause each value sits in, a quarter, year, version, percentile or tier included ("Q1", "2026", "4.2", "p99", "tier 1"); for a date or a name, a whole table row is one clause. Known false alarms fail safe, and `--allow-drop` with the number as the report shows it clears each, in both checks: a count reworded so its noun is gone ("all 40 of them" for "our 40 enterprise teams", "down from 19" for "19 minutes", "fixed 9" for "fixed 9 bugs"), cleared with `--allow-drop "40"`; a count said twice and merged ("3 bugs each in March and April" for "3 bugs in March and 3 bugs in April", reported as 1 of 2 gone), cleared with `--allow-drop "3 bugs"`; a minus said as a noun ("a 2% drop" for "-2%"), cleared with `--allow-drop "-2%"`; a label line for a number whose sentence holds more than three numbers in one clause. Known gaps: ordinal words on the cut side ("we finished third") are not read, since "first" and "second" are mostly plain words (`3rd` is read, and "3rd" may become "third"); two values swapped with no words of their own next to them pass ("Onboarding and review take 14 days and 3 days" turned into "... 3 days and 14 days"), as do two swapped in a clause with more than three facts in it, where no subject is read; a direction is read only from a word right before the number ("up", "down", "rose", "fell", "grew", "dropped" and a few more), and an order only from "from" or "to" right next to it.
 
 How the cut side decides a capitalised word is a name:
 
 - Inside a sentence, a capitalised word is a name ("we met Priya", "moved to Grafana")
 - At a sentence start, it is a name unless it reads as an ordinary word: a frequent English word or a form of one, or a word with an ordinary noun or adjective ending ("Attendees", "Deployments", "Readiness", "Annual"). A word ending in -ly counts as ordinary only when it is an adverb made from an ordinary word ("Quickly", "Surprisingly"), so a product name such as "Ledgerly" stays a name
 - In a Title Case line (a heading, a `Title:` line, or a first line with no full stop), every word is capitalised for its place, so a word there is a name only with evidence: it is in `known_names`, has a name's shape (`GitHub`, `AI`), or reads as a name somewhere outside the titles
+- In a table's header row (the row above `| --- |`), a column name is a label, so it is a name only with the same evidence
 - A word the linter tells you to cut is never a lost name. A scene opener is cut as a whole clause, so "AI" in "In the age of AI," does not count
 - A name in your `known_names` always counts
 
@@ -121,8 +122,8 @@ When verify still flags an ordinary word or flagged slop as a lost name, do not 
 1. `deslop.py fix` applies only swaps that cannot change what a sentence says: "in order to" becomes "to", and an em dash between two words becomes a comma, or a semicolon when a full clause follows it ("the delay; we know"), so the fix never makes a comma splice. A dash it cannot read is left to you. A fix that would drop a number or a capitalised word is skipped and left to you, so a sign-off sentence that also asks for "the 3 EU regions by Friday" stays.
 2. `deslop.py lint` flags what needs a person or a fact (a vague count, a long sentence, a sales word) and never rewrites it; a tool that guessed the real count would be inventing it.
 3. You, or Claude, tighten the text by hand.
-4. `deslop.py verify before after` proves the cut kept every fact. A dropped fact is reported as LOST, and an added negation ("not refunded") as ADDED. With a cut floor set (off by default), it also proves the prose shrank by that much.
-5. `deslop.py facts rewrite source...` flags every fact in the rewrite that none of the sources hold.
+4. `deslop.py verify before after` checks that the cut kept every fact it reads (see above for what it reads and misses). A dropped fact is reported as LOST, and an added negation ("not refunded") as ADDED. With a cut floor set (off by default), it also proves the prose shrank by that much.
+5. `deslop.py facts rewrite source...` flags each fact it reads in the rewrite that none of the sources hold.
 6. `deslop.py names` flags one thing called by two names, from name sets in your config, on the same line or on different lines. Only a name in brackets right after another, "BS (the Billing Service)", is a gloss and does not count.
 7. The score spreads each finding's weight over the text's length; a text passes at the pass mark (80 by default) with no error-level finding. So a text with only warnings can pass: a pass means no blocker, not that no stock phrase is left.
 8. `deslop.py check` runs all of the above and writes a receipt when everything passes.
@@ -172,7 +173,7 @@ deslop keeps its receipts, salt, corrections, learned rules and accepted text in
 | `deslop.py [lint] FILE...` | Findings, one per line. No file or `-` reads stdin | 0 clean, 1 findings |
 | `deslop.py fix FILE...` | Apply the safe fixes in place (stdin to stdout), report the rest | 0 clean, 1 findings |
 | `deslop.py score FILE [--pass-mark N]` | Findings plus the 0 to 100 score | 0 pass, 1 fail |
-| `deslop.py verify BEFORE AFTER` | Facts survived, and the prose shrank by the floor when one is set | 0 pass, 1 fact lost or changed, 2 cut under the floor |
+| `deslop.py verify BEFORE AFTER` | Checked facts survived, and the prose shrank by the floor when one is set | 0 pass, 1 fact lost or changed, 2 cut under the floor |
 | `deslop.py facts REWRITE SOURCE... [--names A,B] [--allow-drop WORD]` | Facts in the rewrite that no source holds | 0 clean, 1 new facts |
 | `deslop.py names FILE` | One thing called by two names | 0 clean, 1 mixed |
 | `deslop.py check FILE` | Every check; a receipt when all pass | 0 receipt, 1 no receipt |

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""deslop: cut AI voice from text without losing a fact, and gate sends on a receipt.
+"""deslop: cut AI voice from text, check the facts a rewrite keeps and adds, and gate sends on a receipt.
 
   deslop.py [lint] FILE...              lint, print findings, exit 1 if any (no FILE or -: stdin)
   deslop.py fix FILE...                 apply the safe fixes in place, report what is left
   deslop.py score FILE [--pass-mark N]  0 to 100; exit 0 pass, 1 fail
-  deslop.py verify BEFORE AFTER         facts survived the cut (and the prose shrank by the floor, if set)
-  deslop.py facts REWRITE SOURCE...     no fact in the rewrite is missing from every source
+  deslop.py verify BEFORE AFTER         checked facts survived the cut (and the prose shrank by the floor, if set)
+  deslop.py facts REWRITE SOURCE...     each fact read in the rewrite is in a source
   deslop.py names FILE                  one thing called by two names (sets from your config)
   deslop.py check FILE                  every check; writes a receipt when all pass
   deslop.py receipt FILE                does this exact text have a receipt?
