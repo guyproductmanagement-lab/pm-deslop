@@ -7,9 +7,9 @@
 #          Always on; it starts Python only when <store>/proposals.json exists.
 # Both options are off by default. Each is on when its plugin option is true or config.json sets
 # it on. When neither is on, this exits before starting Python, whether or not Claude Code passes
-# the options, so an idle install costs nothing. Every test here reads the same store, config file
-# and spellings deslop_config.py reads, and when this shell cannot tell, it hands the call to
-# Python, which decides; tests/test_gate.py holds the two to the same decision.
+# the options, so an idle install costs nothing. A config.json that names an option at all sends
+# the call to Python, which reads its value; so does any spelling this shell cannot read. The
+# shell only ever lets more through than Python acts on; tests/test_gate.py holds it to that.
 EVENT="$1"
 WIN=""
 case "$OSTYPE" in msys*|cygwin*|win32*) WIN=1 ;; esac
@@ -58,16 +58,9 @@ cfg_read() {  # config.json's text in CFG, once; CFG_ODD when this shell cannot 
   odd "$CFG" && CFG_ODD=1
   return 0
 }
-cfg_on() {  # config.json may set "$1" on: a "$1" key with any value but a plain false
+cfg_on() {  # config.json names "$1": Python reads its value and decides
   cfg_read
-  [ -n "$CFG_ODD" ] && return 0
-  local re="\"$1\"[[:space:]]*:[[:space:]]*(.{0,6})" rest="$CFG" v
-  while [[ "$rest" =~ $re ]]; do
-    rest="${rest#*"${BASH_REMATCH[0]}"}"
-    v="${BASH_REMATCH[1]}"
-    [[ "$v" =~ ^false([^A-Za-z0-9_]|$) ]] || return 0
-  done
-  return 1
+  [ -n "$CFG_ODD" ] || [[ "$CFG" == *"\"$1\""* ]]
 }
 gate_on() { on "${CLAUDE_PLUGIN_OPTION_GATE}" || cfg_on gate; }
 case "$EVENT" in
@@ -162,12 +155,10 @@ if [ ${#PY[@]} -eq 0 ]; then
   echo "deslop: no Python 3 on PATH; the hook did nothing" >&2
   exit 0
 fi
-# -S: deslop needs no site packages, and skipping them saves a few ms a start.
-if [ -n "$BIG" ]; then
-  { printf '%s' "$IN"; cat; } | PYTHONDONTWRITEBYTECODE=1 "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT"
-  exit $?
-fi
-if [ "$EVENT" = pre ]; then
-  PYTHONDONTWRITEBYTECODE=1 exec "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT" <<<"$IN"
-fi
-PYTHONDONTWRITEBYTECODE=1 exec "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT"
+# -S: deslop needs no site packages, and skipping them saves a few ms a start. pre hands on the
+# payload it read (a full read, then the rest of stdin); the other events pass stdin through.
+export PYTHONDONTWRITEBYTECODE=1
+set -- "${PY[@]}" -I -S "$ROOT/scripts/deslop.py" hook "$EVENT"
+[ -n "$BIG" ] && { { printf '%s' "$IN"; cat; } | "$@"; exit $?; }
+[ "$EVENT" = pre ] && exec "$@" <<<"$IN"
+exec "$@"
