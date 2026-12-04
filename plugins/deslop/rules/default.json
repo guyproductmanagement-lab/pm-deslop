@@ -427,7 +427,7 @@
    "category": "chatbot",
    "level": "warning",
    "message": "stock opener",
-   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:i'm|i am|we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado|i (?:completely |totally |fully )?understand (?:your|the) frustration|i(?: have|'ve) gone ahead and)|(?:^|(?<=[.!?] ))certainly[.,]",
+   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:i'm|i am|we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado|i (?:completely |totally |fully )?understand (?:your|the) frustration|i(?: have|'ve) gone ahead and (?:(?:issued|processed|refunded|credited|escalated|applied|reset|cancell?ed|reversed|waived|upgraded|extended)\\b|\\w+ your\\b))|(?:^|(?<=[.!?] ))certainly[.,]",
    "flags": "im",
    "suggest": "cut it and start with the answer",
    "why": "Assistant openers (Wikipedia, Signs of AI writing). People write them too, so they are warnings.",
@@ -439,10 +439,12 @@
      "We can't wait to show you what's next.",
      "I'm excited to share that the export is live.",
      "I completely understand your frustration.",
-     "I have gone ahead and issued the refund."
+     "I have gone ahead and issued the refund.",
+     "I've gone ahead and updated your account."
     ],
     "good": [
      "We dove into the logs, and the export certainly ran.",
+     "I have gone ahead and booked the small room for the planning meeting.",
      "The ops lead is thrilled with the result and asked for the export."
     ]
    }
