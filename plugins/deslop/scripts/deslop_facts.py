@@ -208,8 +208,18 @@ def is_common(word):
 _ADJ_TAIL = re.compile(r"(?<=[a-z]{2})(?:ful|ous|ive|ent|ant|al|ic|ate|ible|able|less|ar|ing|ed|est|ish)$")
 
 
+# Ordinary -ly words the stem test misses: stance adverbs on a rare stem, and verbs or nouns
+# that only look like adverbs. Without them "Frankly, it slipped." would read as a name.
+_ORDINARY_LY = frozenset({
+    "frankly", "candidly", "bluntly", "merely", "barely", "strictly", "solely", "wholly", "duly",
+    "supply", "apply", "reply", "rely", "imply", "comply", "multiply", "ally", "assembly", "anomaly",
+    "monopoly", "rally", "tally", "fly", "holy", "ugly", "silly", "jolly", "belly", "bully"})
+
+
 def _adverb(w):
     """w ends in -ly and reads as an adverb made from an ordinary word."""
+    if w in _ORDINARY_LY:
+        return True
     if not w.endswith("ly") or len(w) < 5:
         return False
     stem = w[:-2]

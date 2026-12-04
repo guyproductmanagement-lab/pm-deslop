@@ -233,7 +233,8 @@ class FactParity(unittest.TestCase):
                 self.assertIn(("name", name), new_facts(before, after))
         tail = " The export runs nightly at 2 AM for every customer."
         for first in ("Quickly, the plan changed.", "Surprisingly, it held.", "Happily the team agreed.",
-                      "Silently the job failed.", "Finally, it shipped.", "Notably, it is fast."):
+                      "Silently the job failed.", "Finally, it shipped.", "Notably, it is fast.", "Frankly, it slipped.",
+                      "Strictly, it is late.", "Merely a delay.", "Supply is short."):
             with self.subTest(first=first):
                 ok, rows = lost(first + tail, tail.strip())
                 self.assertTrue(ok, rows)
