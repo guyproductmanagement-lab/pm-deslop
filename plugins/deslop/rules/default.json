@@ -99,7 +99,12 @@
     "the fact of the matter is": "cut it",
     "we leverage": "we use, or say how",
     "rest assured": "cut it, then say what you will do",
-    "every step of the way": "cut it, or say what you will do"
+    "every step of the way": "cut it, or say what you will do",
+    "to leverage": "to use, or say how",
+    "can leverage": "can use, or say how",
+    "will leverage": "will use, or say how",
+    "should leverage": "should use, or say how",
+    "could leverage": "could use, or say how"
    },
    "why": "Wordy phrases with an exact short form.",
    "examples": {
@@ -122,7 +127,7 @@
    "category": "filler",
    "level": "warning",
    "message": "lead-in that announces a point instead of making it",
-   "pattern": "\\b(?P<show>it should be noted|it is worth noting|it's worth noting|it is worth mentioning|it is important to note|it's important to note|it's worth mentioning|it bears mentioning|it bears noting|please note) that\\s+(?P<next>\\w)",
+   "pattern": "\\b(?P<show>it should be noted that|it is worth noting(?: that)?|it's worth noting(?: that)?|it is worth mentioning(?: that)?|it's worth mentioning(?: that)?|it bears mentioning(?: that)?|it bears noting(?: that)?|please note that|it(?:'s| is) (?:important|crucial|essential|vital) to (?:remember|note|consider|understand|differentiate|keep in mind|recogni[sz]e)(?: that)?)\\s+(?P<next>\\w)",
    "flags": "i",
    "fixer": "drop-lead-in",
    "suggest": "cut it and start with the point",
@@ -130,10 +135,13 @@
    "examples": {
     "bad": [
      "It is worth noting that the cache resets at midnight.",
-     "Please note that it takes 5 days."
+     "Please note that it takes 5 days.",
+     "It's important to remember the export runs nightly.",
+     "It is crucial to note that the export runs nightly."
     ],
     "good": [
-     "Note the cache resets at midnight. It is worth a look."
+     "Note the cache resets at midnight. It is worth a look.",
+     "It is important to the team that the export runs nightly."
     ],
     "fix": [
      [
@@ -152,7 +160,7 @@
    "category": "filler",
    "level": "warning",
    "message": "transition word doing the work a paragraph break does",
-   "pattern": "(?P<lead>^[ \\t]*(?:[*+-][ \\t]+)?(?:\\*\\*[^*\\n]{1,60}\\*\\*[ \\t]+)?|(?<=[.!?] ))(?P<show>Additionally|Furthermore|Moreover|Ultimately|Notably|Importantly|That said),[ \\t]*(?P<next>\\w)",
+   "pattern": "(?P<lead>^[ \\t]*(?:[*+-][ \\t]+)?(?:\\*\\*[^*\\n]{1,60}\\*\\*[ \\t]+)?|(?<=[.!?] ))(?P<show>Additionally|Furthermore|Moreover|Ultimately|Notably|Importantly|That said|That being said|With that being said|In other words|Simply put|Put simply|Put another way),[ \\t]*(?P<next>\\w)",
    "flags": "m",
    "fixer": "signpost",
    "suggest": "cut it",
@@ -160,10 +168,13 @@
    "examples": {
     "bad": [
      "The import works. Additionally, it handles tabs.",
-     "- **Scale:** Moreover, it handles large files."
+     "- **Scale:** Moreover, it handles large files.",
+     "Simply put, the export is faster.",
+     "With that being said, we ship Monday."
     ],
     "good": [
-     "The import works, and it handles tabs additionally to commas."
+     "The import works, and it handles tabs additionally to commas.",
+     "The fix, put simply by Dana, was a retry."
     ],
     "fix": [
      [
@@ -178,17 +189,19 @@
    "category": "filler",
    "level": "warning",
    "message": "closer that restates instead of ending",
-   "pattern": "\\b(?:in conclusion|in summary|to sum up|to summari[sz]e|at the end of the day)\\b",
-   "flags": "i",
+   "pattern": "\\b(?:in conclusion|in summary|to sum up|to summari[sz]e|at the end of the day)\\b|^(?:[^\\n]*?[.!?] )?(?P<show>(?-i:Overall)),[^\\n]*(?:\\n[ \\t]*\\S[^\\n]*)*\\s*(?-m:$)",
+   "flags": "im",
    "suggest": "end on the last fact",
    "why": "A recap paragraph at the end is a stock model shape.",
    "examples": {
     "bad": [
      "In conclusion, the export is faster.",
-     "At the end of the day, it ships."
+     "At the end of the day, it ships.",
+     "We fixed the export.\n\nOverall, the export works well."
     ],
     "good": [
-     "The export is faster: 2 seconds, down from 9."
+     "The export is faster: 2 seconds, down from 9.",
+     "Overall, the export works well.\n\nThe import still fails on large files."
     ]
    }
   },
@@ -266,7 +279,128 @@
     "fosters": "builds, encourages",
     "fostered": "built, encouraged",
     "unwavering": "cut it, or say what you will do",
-    "informed decisions": "say what they will decide"
+    "informed decisions": "say what they will decide",
+    "delved": "dug into, looked at",
+    "underscored": "showed",
+    "underscoring": "showing",
+    "underscores its": "shows its",
+    "underscores how": "shows how",
+    "underscores why": "shows why",
+    "underscores that": "shows that",
+    "showcased": "showed",
+    "to showcase": "to show",
+    "will showcase": "will show",
+    "embark": "start",
+    "embarks": "starts",
+    "embarking": "starting",
+    "embarked": "started",
+    "intricacies": "details",
+    "intricately": "closely, or cut it",
+    "interplay": "say how one affects the other",
+    "garner": "get, win",
+    "garners": "gets, wins",
+    "garnered": "got, won",
+    "garnering": "getting, winning",
+    "bolster": "strengthen, add to",
+    "bolsters": "strengthens, adds to",
+    "bolstered": "strengthened, added to",
+    "bolstering": "strengthening, adding to",
+    "enduring": "lasting, or cut it",
+    "realms": "areas, fields",
+    "elevates": "improves, raises",
+    "elevating": "improving, raising",
+    "unveil": "show, launch",
+    "unveils": "shows, launches",
+    "unveiled": "showed, launched",
+    "unveiling": "showing, launching",
+    "supercharge": "speed up, or give the number",
+    "supercharges": "speeds up, or give the number",
+    "supercharged": "faster, or give the number",
+    "game changer": "say what changed",
+    "testament of": "shows, or say what it proves",
+    "is testament to": "shows",
+    "commendable": "say what was good",
+    "noteworthy": "say why it matters, or cut it",
+    "invaluable": "say what it gave you",
+    "nuanced": "say what the parts are",
+    "valuable insights": "say what you learned",
+    "profound": "large, or the measured effect",
+    "renowned": "known, or say for what",
+    "diverse array": "range, or list them",
+    "in the heart of": "in, or give the place",
+    "natural beauty": "say what is there",
+    "must-visit": "cut it, or say why to go",
+    "surpassing": "beating, or give both numbers",
+    "surpasses": "beats, or give both numbers",
+    "unprecedented": "the measured comparison",
+    "harnessing": "using, or say how",
+    "harness the data": "use the data",
+    "harness our data": "use our data",
+    "harness your data": "use your data",
+    "harness the potential": "say what it lets you do",
+    "harness ai": "use AI, or say how",
+    "comprehensive guide": "guide, or say what it covers",
+    "comprehensive look": "look, or say what it covers",
+    "comprehensive understanding": "say what you know",
+    "comprehensive solution": "say what it does",
+    "comprehensive approach": "say what the approach is",
+    "crucial role": "matters, or say what it does",
+    "crucial moment": "say what happened",
+    "it is crucial to": "say why, or just say it",
+    "it's crucial to": "say why, or just say it",
+    "vital role": "matters, or say what it does",
+    "it is vital to": "say why, or just say it",
+    "it's vital to": "say why, or just say it",
+    "evolving landscape": "say what changed",
+    "ever-evolving landscape": "say what changed",
+    "digital landscape": "name the market",
+    "business landscape": "name the market",
+    "regulatory landscape": "name the rules",
+    "tech landscape": "name the market",
+    "current landscape": "name the market",
+    "changing landscape": "say what changed",
+    "navigate the challenges": "handle, or name them",
+    "navigate these challenges": "handle, or name them",
+    "navigating the challenges": "handling, or name them",
+    "navigating these challenges": "handling, or name them",
+    "navigating the complexities": "handling",
+    "navigate the landscape": "say what you will do",
+    "navigating the landscape": "say what you are doing",
+    "navigate the nuances": "handle, or name them",
+    "navigate uncertainty": "say what you will do",
+    "navigating uncertainty": "say what you are doing",
+    "navigate the world of": "work in",
+    "aligns with our goals": "say which goal and how",
+    "aligns with our values": "say which value and how",
+    "aligns with our vision": "say how",
+    "aligns with our mission": "say how",
+    "aligns with our strategy": "say which part and how",
+    "serves as the": "is the",
+    "serves as an": "is an",
+    "stands as the": "is the",
+    "stands as an": "is an",
+    "functions as a": "is a",
+    "functions as the": "is the",
+    "operates as a": "is a",
+    "operates as the": "is the",
+    "aims to explore": "explores, or say what it finds",
+    "aims to enhance": "say what it changes",
+    "aims to provide": "provides",
+    "aims to address": "addresses, or say how",
+    "notable works include": "name the works and why they matter",
+    "quietly shipped": "cut 'quietly', or say who did not hear",
+    "quietly launched": "cut 'quietly', or say who did not hear",
+    "quietly released": "cut 'quietly', or say who did not hear",
+    "quietly rolled out": "cut 'quietly', or say who did not hear",
+    "quietly became": "cut 'quietly', or say who did not hear",
+    "quietly built": "cut 'quietly', or say who did not hear",
+    "quietly grew": "cut 'quietly', or say who did not hear",
+    "quietly changed": "cut 'quietly', or say who did not hear",
+    "quietly transformed": "cut 'quietly', or say who did not hear",
+    "unleash the": "say what it lets you do",
+    "unleash your": "say what it lets you do",
+    "unleashes the": "say what it lets you do",
+    "unleashing the": "say what it lets you do"
    },
    "why": "Words that are far more common in model output than in human writing (Wikipedia, Signs of AI writing).",
    "examples": {
@@ -406,19 +540,60 @@
    "category": "chatbot",
    "level": "error",
    "message": "chatbot preamble",
-   "pattern": "(?:^|(?<=[.!?] ))[ \\t]*great question(?=[!.,])|\\b(?:as an ai(?=,| language model\\b| assistant\\b| model\\b)|as a language model\\b|let's delve\\b|certainly!)",
+   "pattern": "(?:^|(?<=[.!?] ))[ \\t]*great question(?=[!.,])|\\b(?:as an ai(?=,| language model\\b| assistant\\b| model\\b)|as a language model\\b|let's delve\\b|certainly!)|\\bas a large language model\\b",
    "flags": "im",
    "suggest": "cut it and start with the answer",
    "why": "Assistant openers are chat residue (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
      "Great question! The export runs nightly.",
-     "As an AI, I cannot see your files."
+     "As an AI, I cannot see your files.",
+     "As a large language model, I cannot browse."
     ],
     "good": [
      "The question was a good one: the export runs nightly.",
      "As an AI researcher, I spent ten years on ranking.",
-     "That was a great question from the CFO, and we answered it with the Q3 numbers."
+     "That was a great question from the CFO, and we answered it with the Q3 numbers.",
+     "A large language model wrote the first draft, and Dana cut it."
+    ]
+   }
+  },
+  {
+   "name": "offer-menu",
+   "category": "chatbot",
+   "level": "error",
+   "message": "chatbot offer of more work",
+   "pattern": "(?:^|(?<=[.!?] ))[ \\t]*(?P<show>(?:would you like me to|do you want me to|want me to|if you(?:'d like| would like| want| prefer),? i can(?: also)?) (?:draft|write|add|create|expand|make|turn|generate|put together|format|convert|summari[sz]e|rewrite|adjust|tailor|prepare|build|outline|go deeper|elaborate|provide|include|break)|should i (?:continue|go on|keep going|expand on (?:this|that|it)))\\b[^.!?\\n]*[.!?]+[ \\t]*$",
+   "flags": "im",
+   "suggest": "delete the offer; if more is needed, do it",
+   "why": "Chat answers end on a menu of more work (Wikipedia, Signs of AI writing; blader humanizer; slop-guard).",
+   "examples": {
+    "bad": [
+     "Would you like me to draft the email?",
+     "Want me to add a chart?",
+     "If you want, I can add a chart."
+    ],
+    "good": [
+     "Would you like me to book the room for Tuesday?",
+     "Dana asked if I want to add a chart."
+    ]
+   }
+  },
+  {
+   "name": "refusal",
+   "category": "chatbot",
+   "level": "error",
+   "message": "chatbot refusal left in the text",
+   "pattern": "\\b(?:i'm|i am) sorry,? but (?:as an ai,? )?i (?:can't|cannot|can not|am unable to|am not able to) (?:help|assist|comply|provide|fulfil|fulfill|do that|create|generate|write)\\b",
+   "flags": "i",
+   "suggest": "delete it and write the text that was asked for",
+   "why": "A model refusal pasted into a draft (Wikipedia, Signs of AI writing; gptslop).",
+   "examples": {
+    "bad": [
+     "I'm sorry, but I can't help with that."
+    ],
+    "good": [
+     "I'm sorry, but I can't refund an order older than 90 days."
     ]
    }
   },
@@ -427,7 +602,7 @@
    "category": "chatbot",
    "level": "warning",
    "message": "stock opener",
-   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:i'm|i am|we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado|i (?:completely |totally |fully )?understand (?:your|the) frustration|i(?: have|'ve) gone ahead and (?:(?:issued|processed|refunded|credited|escalated|applied|reset|cancell?ed|reversed|waived|upgraded|extended)\\b|\\w+ your\\b))|(?:^|(?<=[.!?] ))certainly[.,]",
+   "pattern": "\\b(?:i'd be happy to|i would be happy to|absolutely!|of course!|let's dive in(?:to)?\\b|here's a breakdown|i hope this (?:email|message) finds you well|(?:i'm|i am|we're|we are|is|are) (?:thrilled|excited|delighted) to (?:announce|share|introduce)|(?:we )?can'?t wait to (?:show|share with) you|thank you so much for reaching out|in this article,? we will|without further ado|i (?:completely |totally |fully )?understand (?:your|the) frustration|i(?: have|'ve) gone ahead and (?:(?:issued|processed|refunded|credited|escalated|applied|reset|cancell?ed|reversed|waived|upgraded|extended)\\b|\\w+ your\\b))|(?:^|(?<=[.!?] ))certainly[.,]|\\bsure! here(?:'s| is| are)\\b|\\bhere's a template for\\b",
    "flags": "im",
    "suggest": "cut it and start with the answer",
    "why": "Assistant openers (Wikipedia, Signs of AI writing). People write them too, so they are warnings.",
@@ -440,12 +615,14 @@
      "I'm excited to share that the export is live.",
      "I completely understand your frustration.",
      "I have gone ahead and issued the refund.",
-     "I've gone ahead and updated your account."
+     "I've gone ahead and updated your account.",
+     "Sure! Here's the plan for the export."
     ],
     "good": [
      "We dove into the logs, and the export certainly ran.",
      "I have gone ahead and booked the small room for the planning meeting.",
-     "The ops lead is thrilled with the result and asked for the export."
+     "The ops lead is thrilled with the result and asked for the export.",
+     "Sure, the plan for the export is on the wiki."
     ]
    }
   },
@@ -472,17 +649,38 @@
    "category": "chatbot",
    "level": "error",
    "message": "knowledge-cutoff disclaimer",
-   "pattern": "\\bas of my (?:last |latest )?(?:update|training|knowledge)\\b|\\bmy knowledge cut-?off\\b|\\bbeyond my training\\b|\\bi (?:do not|don't) have access to real-?time\\b",
+   "pattern": "\\bas of my (?:last |latest )?(?:update|training|knowledge)\\b|\\bmy knowledge cut-?off\\b|\\bbeyond my training\\b|\\bi (?:do not|don't) have access to real-?time\\b|\\b(?:up to|until) my last (?:training|knowledge) update\\b",
    "flags": "i",
    "suggest": "cut it, or give the real date of the fact",
    "why": "Model disclaimers about training data (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
-     "As of my last update, the API had two versions."
+     "As of my last update, the API had two versions.",
+     "Up to my last training update, the API had two versions."
     ],
     "good": [
      "As of March 2026 the API has two versions.",
-     "The model's knowledge cutoff is in the docs, and I cleaned my training data."
+     "The model's knowledge cutoff is in the docs, and I cleaned my training data.",
+     "Up to the last update in May, the API had two versions."
+    ]
+   }
+  },
+  {
+   "name": "source-gap",
+   "category": "vague",
+   "level": "warning",
+   "message": "a line that covers for a missing source",
+   "pattern": "\\bwhile (?:specific |precise |detailed )?(?:details|information) (?:are|is|remain|remains) (?:limited|scarce)\\b|\\bbased on (?:the )?(?:available|limited) information\\b|\\bnot widely (?:documented|disclosed|reported|covered)\\b|\\bin the provided (?:search results|sources|documents|context|text)\\b|\\bmaintains? a low (?:public )?profile\\b",
+   "flags": "i",
+   "suggest": "give the source, or cut the claim",
+   "why": "Model text admits a gap in what it found instead of naming a source (Wikipedia, Signs of AI writing; PlusAI).",
+   "examples": {
+    "bad": [
+     "While specific details are limited, the firm has 40 staff.",
+     "Based on available information, the firm has 40 staff."
+    ],
+    "good": [
+     "Based on the March audit, the firm has 40 staff."
     ]
    }
   },
@@ -555,11 +753,85 @@
    }
   },
   {
+   "name": "stacked-negation",
+   "category": "structure",
+   "level": "warning",
+   "message": "stacked 'no X, no Y, just Z'",
+   "pattern": "\\bno [a-z][\\w'-]*(?: [a-z][\\w'-]*)?, no [a-z][\\w'-]*(?: [a-z][\\w'-]*)?(?:, no [a-z][\\w'-]*(?: [a-z][\\w'-]*)?){0,4},? (?:just|simply)\\b|(?:^|(?<=[.!?] ))no [a-z][\\w'-]*(?: [a-z][\\w'-]*)?\\. no [a-z][\\w'-]*(?: [a-z][\\w'-]*)?\\.",
+   "flags": "im",
+   "suggest": "say what it does have, plainly",
+   "why": "Runs of 'no X, no Y' set up a reveal (Wikipedia, Signs of AI writing; vale-ai-tells; blader humanizer).",
+   "examples": {
+    "bad": [
+     "No setup, no config, just results.",
+     "No setup. No config. It runs."
+    ],
+    "good": [
+     "There is no setup, and the config has two fields."
+    ]
+   }
+  },
+  {
+   "name": "mic-drop",
+   "category": "structure",
+   "level": "warning",
+   "message": "a mic-drop line",
+   "pattern": "(?:^|(?<=[.!?] ))(?P<show>full stop|(?:it|this|that|that distinction|this distinction) matters)\\.",
+   "flags": "im",
+   "suggest": "cut it; the facts before it make the point",
+   "why": "A two-word closing line that asks the reader to feel the point (blader humanizer; vale-ai-tells; avoid-slop).",
+   "examples": {
+    "bad": [
+     "The export lost 2 rows. This matters."
+    ],
+    "good": [
+     "This matters to the billing team, which reads the export daily."
+    ]
+   }
+  },
+  {
+   "name": "rather-than",
+   "category": "structure",
+   "level": "warning",
+   "message": "'Y rather than X' reframes close together",
+   "pattern": "\\brather than\\b(?=[^\\x00]{0,900}?\\brather than\\b)",
+   "flags": "i",
+   "suggest": "state what it is; drop the thing it is set against",
+   "why": "Reframing each point against a foil is a model habit (Wikipedia, Signs of AI writing; slop-guard; vale-ai-tells). The strict preset flags each one.",
+   "examples": {
+    "bad": [
+     "Treat it as a pilot rather than a launch. Ship weekly rather than monthly."
+    ],
+    "good": [
+     "Treat it as a pilot rather than a launch."
+    ]
+   }
+  },
+  {
+   "name": "rule-of-three",
+   "category": "structure",
+   "level": "warning",
+   "message": "two 'is X, Y, and Z' adjective triples close together",
+   "pattern": "(?-i:\\b(?:is|are|was|were|be|been|feels?|felt|looks?|stays?|remains?|seems?) [a-z][a-z'-]+, [a-z][a-z'-]+,? and [a-z][a-z'-]+[.!?])(?=[^\\x00]{0,900}?(?-i:\\b(?:is|are|was|were|be|been|feels?|felt|looks?|stays?|remains?|seems?) [a-z][a-z'-]+, [a-z][a-z'-]+,? and [a-z][a-z'-]+[.!?]))",
+   "flags": "",
+   "suggest": "keep the items that carry a fact; two is often enough",
+   "why": "Groups of three adjectives or nouns, again and again, are a model rhythm (Wikipedia, Signs of AI writing; Pangram; slop-guard). The strict preset flags each triple.",
+   "examples": {
+    "bad": [
+     "The plan is fast, cheap, and reliable. The team is small, sharp, and calm."
+    ],
+    "good": [
+     "The plan is fast, cheap, and reliable.",
+     "We ship billing, exports, and SSO. We read logs, traces, and metrics."
+    ]
+   }
+  },
+  {
    "name": "setup-phrase",
    "category": "structure",
    "level": "warning",
    "message": "a setup line before the point",
-   "pattern": "(?<![\\w/.`\\[#-])(?:the (?:problem|issue|truth) is that|the truth is|here's the thing|what (?:nobody|no one|few people|most people) (?:tells?|told|says|talks? about)|what (?:really |actually )?matters (?:most )?is|this matters because|(?:the best part|in short|the result|key takeaways|(?:the )?bottom line) ?:|key takeaways (?:from|of)\\b|here are (?:the )?(?:two|three|four|five|six|seven|eight|nine|ten|\\d+) [a-z])",
+   "pattern": "(?<![\\w/.`\\[#-])(?:the (?:problem|issue|truth) is that|the truth is|here's the thing|what (?:nobody|no one|few people|most people) (?:tells?|told|says|talks? about)|what (?:really |actually )?matters (?:most )?is|this matters because|(?:the best part|in short|the result|key takeaways|(?:the )?bottom line|the (?:catch|takeaway|kicker|twist|upshot|test|point)) ?:|key takeaways (?:from|of)\\b|here are (?:the )?(?:two|three|four|five|six|seven|eight|nine|ten|\\d+) [a-z]|here's the kicker|let that sink in|read that again|here's the part (?:most people|nobody|no one)|no fluff[,.:]|here's what you need to know|let's take a closer look|now let's (?:look|turn) at|let's (?:explore|break (?:this|it) down)|(?:another |one )?important (?:factor|thing|point) to (?:consider|note|remember|keep in mind))",
    "flags": "i",
    "suggest": "drop the setup and say it",
    "why": "Shell nouns, clefts and colon reveals delay the point; they are stock model openers.",
@@ -568,10 +840,17 @@
      "The truth is, the export was never tested.",
      "The best part: it runs in two seconds.",
      "Key takeaways: the export is faster.",
-     "Here are the key takeaways from the talk."
+     "Here are the key takeaways from the talk.",
+     "The catch: it only runs at night.",
+     "Let that sink in.",
+     "Let's take a closer look at the export.",
+     "Another important factor to consider is cost."
     ],
     "good": [
-     "The export was never tested. The result was a broken nightly run."
+     "The export was never tested. The result was a broken nightly run.",
+     "The catch rate rose to 4%.",
+     "Let the sink drain overnight.",
+     "An important factor is cost: 2 dollars a run."
     ]
    }
   },
@@ -598,17 +877,20 @@
    "category": "puffery",
    "level": "warning",
    "message": "an -ing tail that claims significance without showing it",
-   "pattern": "[,;] (?:empower|highlight|underscor|showcas|demonstrat|reflect|illustrat|exemplif|cement|solidif|reaffirm|reinforc|emphasiz|spotlight|herald|usher)ing\\b|\\b(?:thus|thereby|hence) (?:highlight|underscor|showcas|demonstrat|reflect|illustrat|cement|solidif|reinforc|emphasiz)ing\\b|[,;] enabling (?:\\w+ ){0,2}(?:teams|leaders|users|customers|businesses|organi[sz]ations|people|you|us|them) to\\b|\\bpaving the way\\b|\\bushering in\\b",
+   "pattern": "[,;] (?:empower|highlight|underscor|showcas|demonstrat|reflect|illustrat|exemplif|cement|solidif|reaffirm|reinforc|emphasiz|spotlight|herald|usher|ensur|symboliz|symbolis|cultivat|foster|encompass|enhanc|align)ing\\b|[,;] contributing to\\b|\\b(?:thus|thereby|hence) (?:highlight|underscor|showcas|demonstrat|reflect|illustrat|cement|solidif|reinforc|emphasiz)ing\\b|[,;] enabling (?:\\w+ ){0,2}(?:teams|leaders|users|customers|businesses|organi[sz]ations|people|you|us|them) to\\b|\\bpaving the way\\b|\\bushering in\\b",
    "flags": "i",
    "suggest": "cut the tail, or say what it shows with a fact",
    "why": "Superficial analysis by trailing participle (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
      "The team shipped the export, highlighting its commitment to speed.",
-     "The dashboard went live, enabling leaders to act sooner."
+     "The dashboard went live, enabling leaders to act sooner.",
+     "We added checks, ensuring every export is valid.",
+     "The logo is blue, symbolizing trust."
     ],
     "good": [
-     "The team shipped the export, and reflecting on it later, we kept the old format."
+     "The team shipped the export, and reflecting on it later, we kept the old format.",
+     "We are ensuring every export is valid with a checksum."
     ]
    }
   },
@@ -617,7 +899,7 @@
    "category": "puffery",
    "level": "warning",
    "message": "significance or legacy puffery",
-   "pattern": "\\b(?:a (?:landmark|watershed|defining|historic|seminal) (?:moment|year|shift|achievement)|cements? (?:our|its|their|the) (?:legacy|place|position|status)|marks? a (?:major|significant|new) (?:milestone|chapter|era)|(?:is|was|as) a (?:major|significant|huge|key) milestone|marking a (?:major|significant|new) (?:milestone|chapter|era)|for (?:generations|years) to come|leaves? a lasting (?:legacy|mark|impact)|(?:enduring|lasting) legacy|will be remembered as|rich (?:history|heritage|tradition)|(?:an? )?(?:important|major|significant|big) step forward|more (?:important|critical|crucial|vital|relevant) than ever|(?:represents|marks) a (?:pivotal|defining|key|significant|major) moment|(?:moment|milestone|step|chapter) in (?:our|its|their) journey)\\b",
+   "pattern": "\\b(?:a (?:landmark|watershed|defining|historic|seminal) (?:moment|year|shift|achievement)|cements? (?:our|its|their|the) (?:legacy|place|position|status)|marks? a (?:major|significant|new) (?:milestone|chapter|era)|(?:is|was|as) a (?:major|significant|huge|key) milestone|marking a (?:major|significant|new) (?:milestone|chapter|era)|for (?:generations|years) to come|leaves? a lasting (?:legacy|mark|impact)|(?:enduring|lasting) legacy|will be remembered as|rich (?:history|heritage|tradition)|(?:an? )?(?:important|major|significant|big) step forward|more (?:important|critical|crucial|vital|relevant) than ever|(?:represents|marks) a (?:pivotal|defining|key|significant|major) moment|(?:moment|milestone|step|chapter) in (?:our|its|their) journey|(?:play|plays|played|playing|has|have|had) an? (?:key|significant|important|major|central|critical|instrumental) role|(?:highlights?|highlighted|highlighting) (?:the|its|their|our) (?:importance|significance|need)|(?:set|sets|setting) the stage for|pave[sd]? the way|indelible mark|deeply rooted|key turning point|reflects? (?:a )?broader|focal point|shap(?:e|es|ing) the (?:future|landscape)|a key moment|(?:local|national|regional|international|tech|trade) (?:media )?(?:outlets|publications)|(?:active|strong) (?:social media|digital|online) presence|independent coverage)\\b",
    "flags": "i",
    "suggest": "the plain fact, no claim of importance",
    "why": "Undue emphasis on significance and legacy (Wikipedia, Signs of AI writing).",
@@ -627,10 +909,36 @@
      "It is an important step forward in our work.",
      "We passed 1,000 drivers, which is a significant milestone.",
      "Collaboration is more important than ever.",
-     "Release 3.4.0, a significant milestone in our journey, ships today."
+     "Release 3.4.0, a significant milestone in our journey, ships today.",
+     "The export plays a key role in billing.",
+     "The outage highlights the importance of tests.",
+     "The pilot paves the way for a rollout.",
+     "The firm maintains an active social media presence."
     ],
     "good": [
-     "Version 2 adds the export. The milestone for it was March."
+     "Version 2 adds the export. The milestone for it was March.",
+     "The key opens the server room.",
+     "The pilot ran for a week.",
+     "Our role in billing is the export."
+    ]
+   }
+  },
+  {
+   "name": "despite-challenges",
+   "category": "puffery",
+   "level": "warning",
+   "message": "stock challenges line",
+   "pattern": "\\bdespite (?:these|the|its|their|such|those|many|several|numerous|some) (?:challenges|setbacks|obstacles|hurdles)\\b|\\bwhile challenges remain\\b|\\bfac(?:e|es|ed|ing) (?:several|many|numerous|significant|a number of|some) challenges\\b",
+   "flags": "i",
+   "suggest": "name the challenge and what was done about it",
+   "why": "The 'despite these challenges' paragraph is a stock model section (Wikipedia, Signs of AI writing; blader humanizer).",
+   "examples": {
+    "bad": [
+     "Despite these challenges, the team shipped.",
+     "Despite its growth, the company faces several challenges."
+    ],
+    "good": [
+     "Despite the outage on May 3, the team shipped on May 5."
     ]
    }
   },
@@ -693,20 +1001,97 @@
    }
   },
   {
+   "name": "emoji-heading",
+   "category": "structure",
+   "level": "warning",
+   "message": "emoji in a heading",
+   "pattern": "^[ \\t]{0,3}#{1,6}[ \\t][^\\n]*?(?P<show>[\\u2600-\\u27bf\\U0001f300-\\U0001faff])",
+   "flags": "m",
+   "suggest": "drop the emoji",
+   "why": "Emoji in headings are a chat-formatting habit (Wikipedia, Signs of AI writing; Pangram; blader humanizer).",
+   "examples": {
+    "bad": [
+     "## \ud83d\ude80 Launch plan"
+    ],
+    "good": [
+     "## Launch plan"
+    ]
+   }
+  },
+  {
+   "name": "template-heading",
+   "category": "structure",
+   "level": "warning",
+   "message": "stock section heading",
+   "pattern": "^[ \\t]{0,3}#{1,6}[ \\t]+(?P<show>(?:in )?conclusion|future outlook|future prospects|challenges and (?:legacy|future prospects|future outlook)|legacy and impact|awards and recognition|what you'll learn|the future of [^\\n#]*?)[ \\t]*#*[ \\t]*$",
+   "flags": "im",
+   "suggest": "name the section by what it says, or cut the recap",
+   "why": "Model essays end on the same section names (Wikipedia, Signs of AI writing; blader humanizer; vale-ai-tells).",
+   "examples": {
+    "bad": [
+     "## Conclusion\n",
+     "## Future Outlook\n"
+    ],
+    "good": [
+     "## Conclusions from the March test"
+    ]
+   }
+  },
+  {
+   "name": "title-case-heading",
+   "category": "structure",
+   "level": "warning",
+   "message": "heading in Title Case",
+   "pattern": "^[ \\t]{0,3}#{1,6}[ \\t]+(?P<show>(?=(?:\\S+[ \\t]+){3}\\S)(?:[A-Z0-9][\\w'.-]*[ \\t]+)+(?:The|A|An|And|Of|To|In|For|On|With|Or|At|By|From|Into)[ \\t]+(?:[A-Z0-9][\\w'.-]*[ \\t]*)+)[ \\t]*#*[ \\t]*$",
+   "flags": "m",
+   "suggest": "sentence case: capitalise the first word and names only",
+   "why": "Title Case on every word, small words too, is a model heading habit (Wikipedia, Signs of AI writing; blader humanizer). The strict preset flags any Title Case heading of four words or more.",
+   "examples": {
+    "bad": [
+     "## How We Built The New Export Flow"
+    ],
+    "good": [
+     "## How we built the new export flow",
+     "## How We Built the New Export Flow"
+    ]
+   }
+  },
+  {
+   "name": "section-rule",
+   "category": "structure",
+   "level": "warning",
+   "message": "a --- rule before every section",
+   "pattern": "(?<=\\n\\n)(?P<show>(?:-[ \\t]*){3,}|(?:\\*[ \\t]*){3,}|(?:_[ \\t]*){3,})\\n(?:[ \\t]*\\n)*[ \\t]{0,3}#{1,6}[ \\t](?=[^\\x00]*\\n\\n(?:(?:-[ \\t]*){3,}|(?:\\*[ \\t]*){3,}|(?:_[ \\t]*){3,})\\n(?:[ \\t]*\\n)*[ \\t]{0,3}#{1,6}[ \\t])",
+   "flags": "",
+   "suggest": "drop the rules; the headings already split the sections",
+   "why": "A horizontal rule between every section is a chat-formatting habit (Wikipedia, Signs of AI writing; blader humanizer). The strict preset flags any rule line in prose.",
+   "examples": {
+    "bad": [
+     "Intro.\n\n---\n\n## One\n\nText.\n\n---\n\n## Two\n\nText."
+    ],
+    "good": [
+     "Intro.\n\n---\n\n## One\n\nText.\n\n## Two\n\nText."
+    ]
+   }
+  },
+  {
    "name": "weasel",
    "category": "vague",
    "level": "warning",
    "message": "unnamed authority",
-   "pattern": "\\b(?:experts|studies|research|critics|many people|some people|observers|analysts) (?:say|says|show|shows|suggest|suggests|believe|agree|have shown)\\b|\\bit is (?:widely|generally|commonly) (?:known|believed|accepted|agreed|considered|regarded)\\b|\\b(?:widely|generally|commonly) (?:regarded|seen|viewed) as\\b|\\baccording to (?:some|many|experts|sources)\\b|\\bindustry reports\\b",
+   "pattern": "\\b(?:experts|studies|research|critics|many people|some people|observers|analysts) (?:say|says|show|shows|suggest|suggests|believe|agree|have shown)\\b|\\bit is (?:widely|generally|commonly) (?:known|believed|accepted|agreed|considered|regarded)\\b|\\b(?:widely|generally|commonly) (?:regarded|seen|viewed) as\\b|\\baccording to (?:some|many|experts|sources)\\b|\\bindustry reports\\b|\\b(?:experts|critics|observers|analysts|some) (?:argue|argues|contend|contends|have argued|have cited|have noted)\\b|\\bit is (?:often )?believed that\\b",
    "flags": "i",
    "suggest": "name the source",
    "why": "Vague attributions (Wikipedia, Signs of AI writing).",
    "examples": {
     "bad": [
-     "Experts say the new format is safer."
+     "Experts say the new format is safer.",
+     "Observers have cited the format as safer.",
+     "It is believed that the founder studied law."
     ],
     "good": [
-     "The vendor's docs say the new format is safer."
+     "The vendor's docs say the new format is safer.",
+     "Dana argues the format is safer, and her test backs it."
     ]
    }
   },
@@ -745,6 +1130,156 @@
     ],
     "good": [
      "How many customers asked for the export? Three did."
+    ]
+   }
+  },
+  {
+   "name": "ai-vocab-broad",
+   "category": "vocabulary",
+   "level": "warning",
+   "enabled": false,
+   "message": "word or phrase common in model text",
+   "terms": {
+    "crucial": "key, or say why",
+    "vital": "needed, or say why",
+    "comprehensive": "full, or list what it covers",
+    "enhance": "improve, or say how",
+    "enhances": "improves, or say how",
+    "enhanced": "improved, or say how",
+    "enhancing": "improving, or say how",
+    "align with": "fit, or say how",
+    "aligns with": "fits, or say how",
+    "aligned with": "fits, or say how",
+    "aligning with": "fitting, or say how",
+    "leverage": "use, or the plain noun",
+    "leveraged": "used",
+    "navigate": "handle, find your way",
+    "navigates": "handles",
+    "navigating": "handling",
+    "navigated": "handled",
+    "harness": "use",
+    "harnesses": "uses",
+    "harnessed": "used",
+    "landscape": "market, field, or name it",
+    "deep dive": "look, review",
+    "dive into": "look at",
+    "dives into": "looks at",
+    "diving into": "looking at",
+    "key": "main, or cut it",
+    "ensure": "make sure, or say how",
+    "ensures": "makes sure, or say how",
+    "insights": "findings, or say what you learned",
+    "dynamic": "changing, or say how",
+    "journey": "path, process, or cut it",
+    "tailored": "made for, or say how",
+    "mission-critical": "needed, or say what breaks without it",
+    "paradigm": "model, way",
+    "streamline": "speed up, or say how",
+    "streamlined": "simpler, or say how",
+    "streamlining": "simplifying",
+    "unlock": "let, allow, or say what it lets you do",
+    "unlocks": "lets, allows",
+    "aims to": "will, or say what it does",
+    "notably": "cut it, or say why it stands out",
+    "deeper understanding": "say what you now know",
+    "associated with": "linked to, or say how",
+    "in connection with": "for, about",
+    "acts as": "is",
+    "serves as": "is",
+    "featured in": "name where and when",
+    "profiled in": "name where and when",
+    "not widely available": "say who has it",
+    "here is a summary": "cut it and give the summary",
+    "here's a summary": "cut it and give the summary",
+    "here is an overview": "cut it and give the overview",
+    "quietly": "cut it",
+    "unleash": "say what it lets you do"
+   },
+   "why": "Words that models overuse but people also write, so they run only in the strict preset (Wikipedia, Signs of AI writing; Kobak et al.; GPTZero; PlusAI).",
+   "examples": {
+    "bad": [
+     "This step is crucial for the launch.",
+     "The key takeaway is simple."
+    ],
+    "good": [
+     "This step blocks the launch."
+    ]
+   }
+  },
+  {
+   "name": "stock-phrase",
+   "category": "filler",
+   "level": "warning",
+   "enabled": false,
+   "message": "stock transition or cliche",
+   "pattern": "(?:^|(?<=[.!?] ))(?:firstly|secondly|thirdly|lastly|as mentioned (?:above|earlier|before|previously)|at its core|the real question is|the heart of the matter|you (?:might|may) be wondering|what's more|to be clear|don't get me wrong|make no mistake|then everything changed|something shifted|overall|remember that)\\b|\\b(?:moreover|elephant in the room|(?:nobody|no one) talks about)\\b",
+   "flags": "im",
+   "suggest": "cut it and say the thing",
+   "why": "Stock links and cliches that people also use, so they run only in the strict preset (candidate list, AI tells research 2026-12-04).",
+   "examples": {
+    "bad": [
+     "Make no mistake, the export is slow.",
+     "The export, moreover, is faster."
+    ],
+    "good": [
+     "The export is slow: 9 minutes a run."
+    ]
+   }
+  },
+  {
+   "name": "arrows",
+   "category": "punctuation",
+   "level": "warning",
+   "enabled": false,
+   "message": "arrow or box-drawing character in prose",
+   "pattern": "[\\u2190-\\u21ff\\u27f0-\\u27ff\\u2900-\\u297f\\u2500-\\u257f]",
+   "flags": "",
+   "suggest": "write the steps as words, or as a list",
+   "why": "Arrow chains and box drawing in prose come from chat formatting (Pangram). People use them too, so strict only.",
+   "examples": {
+    "bad": [
+     "Login \u2192 Settings \u2192 Export."
+    ],
+    "good": [
+     "Go to Login, then Settings, then Export."
+    ]
+   }
+  },
+  {
+   "name": "emoji-mid-line",
+   "category": "structure",
+   "level": "warning",
+   "enabled": false,
+   "message": "emoji inside a line",
+   "pattern": "^(?![ \\t]{0,3}#{1,6}[ \\t])[^\\n]*?\\S[ \\t]*(?P<show>[\\u2600-\\u27bf\\U0001f300-\\U0001faff])",
+   "flags": "m",
+   "suggest": "drop the emoji",
+   "why": "Emoji sprinkled in prose are a chat habit (Wikipedia, Signs of AI writing; Pangram). Strict only.",
+   "examples": {
+    "bad": [
+     "The export is ready \u2705 and tested."
+    ],
+    "good": [
+     "The export is ready and tested."
+    ]
+   }
+  },
+  {
+   "name": "bold-spans",
+   "category": "structure",
+   "level": "warning",
+   "enabled": false,
+   "message": "two or more bold spans in one sentence",
+   "pattern": "^(?![ \\t]*\\|)[^\\n]*?\\*\\*[^*\\n]+\\*\\*[^.!?\\n*]*?\\*\\*[^*\\n]+\\*\\*",
+   "flags": "m",
+   "suggest": "bold one thing, or none",
+   "why": "Bold scattered through a sentence is a chat-formatting habit (Wikipedia, Signs of AI writing; Pangram; slop-guard).",
+   "examples": {
+    "bad": [
+     "We moved the **export job** to the **night queue**."
+    ],
+    "good": [
+     "We moved the **export job** to the night queue."
     ]
    }
   }

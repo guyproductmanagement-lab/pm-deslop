@@ -376,7 +376,10 @@ def fact_tokens(span):
 
 
 def _fix_drop_lead_in(m):
-    """'It is worth noting that the x' -> 'The x'; mid-sentence, keep the case."""
+    """'It is worth noting that the x' -> 'The x'; mid-sentence, keep the case. A lead-in with no
+    "that" ("It is important to understand how ...") may take a noun phrase, so it is not cut."""
+    if not re.search(r"(?i)\bthat\s*$", m.group(0)[:m.start("next") - m.start()]):
+        return None
     nxt = m.group("next")
     return nxt.upper() if m.group(0)[:1].isupper() else nxt
 

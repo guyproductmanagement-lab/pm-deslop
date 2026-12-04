@@ -1,10 +1,19 @@
 {
- "description": "The strict preset: a house style on top of the defaults. Turn it on with \"presets\": [\"strict\"] in config.json. It makes two or more em dashes in one text an error (one, or one pair around an aside, stays a warning) and turns on the four bullet-style rules.",
+ "description": "The strict preset: a house style on top of the defaults. Turn it on with \"presets\": [\"strict\"] in config.json. It makes two or more em dashes in one text an error (one, or one pair around an aside, stays a warning), turns on the four bullet-style rules, and widens the AI-tell rules to their broad forms: bare words such as crucial, key and leverage, stock transitions, arrows, emoji and bold spans inside a line, and each triple, 'rather than', Title Case heading and rule line, not only repeated ones.",
  "rules": [
   {"name": "em-dash", "level": "error"},
   {"name": "long-bullet", "enabled": true},
   {"name": "compound-bullet", "enabled": true},
   {"name": "multi-sentence-bullet", "enabled": true},
-  {"name": "bold-lead-ins", "enabled": true}
+  {"name": "bold-lead-ins", "enabled": true},
+  {"name": "ai-vocab-broad", "enabled": true},
+  {"name": "stock-phrase", "enabled": true},
+  {"name": "arrows", "enabled": true},
+  {"name": "emoji-mid-line", "enabled": true},
+  {"name": "bold-spans", "enabled": true},
+  {"name": "rule-of-three", "message": "an 'X, Y, and Z' triple", "pattern": "(?-i:\\b[a-z][a-z'-]+, [a-z][a-z'-]+,? and [a-z][a-z'-]+\\b)"},
+  {"name": "rather-than", "message": "'Y rather than X' reframe", "pattern": "\\brather than\\b"},
+  {"name": "title-case-heading", "pattern": "^[ \\t]{0,3}#{1,6}[ \\t]+(?P<show>[A-Z0-9][\\w'.-]*(?:[ \\t]+(?:[A-Z0-9][\\w'.-]*|a|an|the|and|or|of|to|in|for|on|with|at|by|from|into|vs\\.?)){3,})[ \\t]*#*[ \\t]*$"},
+  {"name": "section-rule", "message": "a --- rule line in prose", "pattern": "(?<=\\n\\n)(?P<show>(?:-[ \\t]*){3,}|(?:\\*[ \\t]*){3,}|(?:_[ \\t]*){3,})$", "flags": "m"}
  ]
 }

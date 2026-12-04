@@ -702,5 +702,197 @@ class NotXItsY(unittest.TestCase):
                 self.assertNotIn("negative-parallelism", fired(line))
 
 
+
+class AiTells(unittest.TestCase):
+    """The AI tells added from the 2026-12-04 research: each fires on its line and stays quiet on a
+    near miss. DEFAULT runs the default rules; STRICT runs the strict preset, which widens them."""
+    DEFAULT = [
+        # (rule, hit, near-miss control)
+        ("ai-vocab", "We delved into the logs.", "We dug into the logs."),
+        ("ai-vocab", "The outage underscores its importance.", "Replace spaces with underscores in file names."),
+        ("ai-vocab", "The audit underscored a gap in access.", "The audit showed a gap in access."),
+        ("ai-vocab", "The demo will showcase the export.", "The customer showcase is on Friday."),
+        ("ai-vocab", "The demo showcased the export.", "The demo showed the export."),
+        ("ai-vocab", "We embark today on the migration.", "We start the migration today."),
+        ("ai-vocab", "We are embarking on a migration.", "We are starting a migration."),
+        ("ai-vocab", "We wrote a comprehensive guide to the export.", "We wrote a guide to the export."),
+        ("ai-vocab", "We studied the intricacies of billing.", "We studied the details of billing."),
+        ("ai-vocab", "The interplay between price and churn is clear.", "Price drives churn."),
+        ("ai-vocab", "The post garnered 400 replies.", "The post got 400 replies."),
+        ("ai-vocab", "The deal bolstered our pipeline.", "The deal added to our pipeline."),
+        ("ai-vocab", "The enduring value of the tool is clear.", "The tool is still used daily."),
+        ("ai-vocab", "The plan aligns with our goals.", "The plan aligns with the Q3 hiring budget."),
+        ("ai-vocab", "The effort was commendable.", "The effort took two weeks."),
+        ("ai-vocab", "The drop is noteworthy.", "The drop is 4%."),
+        ("ai-vocab", "Her feedback was invaluable.", "Her feedback cut the doc in half."),
+        ("ai-vocab", "It is a nuanced problem.", "It is a two-part problem."),
+        ("ai-vocab", "The survey gave valuable insights.", "The survey gave three findings."),
+        ("ai-vocab", "The change had a profound effect on churn.", "The change cut churn by 2%."),
+        ("ai-vocab", "The firm is renowned for its support.", "The firm answers tickets within an hour."),
+        ("ai-vocab", "The office sits in the heart of Berlin.", "The office is in Berlin."),
+        ("ai-vocab", "We offer a diverse array of plans.", "We offer four plans."),
+        ("ai-vocab", "Sales grew, surpassing the target.", "Sales grew 12%, past the 10% target."),
+        ("ai-vocab", "We saw unprecedented demand.", "Demand doubled."),
+        ("ai-vocab", "We will unveil the new plan in March.", "We will launch the new plan in March."),
+        ("ai-vocab", "We are harnessing the data to price better.", "A test harness runs the suite."),
+        ("ai-vocab", "Unleash the full power of your data.", "Unleash is one of the flag tools we read."),
+        ("ai-vocab", "Supercharge your workflow with the new export.", "The new export runs in 2 minutes."),
+        ("ai-vocab", "The new design elevates the product.", "The elevated error rate fell by noon."),
+        ("ai-vocab", "This feature is a game changer.", "This feature changes the default."),
+        ("ai-vocab", "It spans many realms of finance.", "It covers three areas of finance."),
+        ("ai-vocab", "The result is a testament of the team's work.", "The will names her as heir."),
+        ("ai-vocab", "Data has a crucial role in pricing.", "Data sets the price."),
+        ("ai-vocab", "We work in an evolving landscape.", "The competitive landscape section lists five rivals."),
+        ("ai-vocab", "Navigating these challenges takes time.", "Navigating the menu takes two clicks."),
+        ("ai-vocab", "The doc serves as the source of truth.", "The doc is the source of truth."),
+        ("ai-vocab", "The tower stands as the tallest in town.", "The tower is the tallest in town."),
+        ("ai-vocab", "The page functions as a hub.", "The page links to every doc."),
+        ("ai-vocab", "This paper aims to explore churn.", "This paper explores churn."),
+        ("ai-vocab", "Notable works include the export tool.", "Her works include the export tool."),
+        ("ai-vocab", "The team quietly shipped the export.", "A weaker source never quietly replaces a stronger one."),
+        ("filler", "Teams can leverage the API to sync data.", "We have leverage in the renewal talks."),
+        ("puffery", "The export plays a key role in billing.", "The key role in billing is the export owner."),
+        ("puffery", "The outage highlights the importance of tests.", "The outage report highlights two gaps."),
+        ("puffery", "The pilot paves the way for a rollout.", "The crew paved the road in May."),
+        ("puffery", "The deal is setting the stage for growth.", "The crew is setting up the stage for the concert."),
+        ("puffery", "The founder left an indelible mark.", "The founder left in May."),
+        ("puffery", "The habit is deeply rooted in the team.", "The habit started in 2024."),
+        ("puffery", "The lobby is the focal point of the office.", "The lobby is on the ground floor."),
+        ("puffery", "The deal was a key turning point.", "The deal closed on May 3."),
+        ("puffery", "The churn reflects broader trends in retail.", "The churn reflects two lost accounts."),
+        ("puffery", "The tool is shaping the future of billing.", "The tool is shaping the export files."),
+        ("puffery", "The tool was featured in national media outlets.", "The tool was in the May release notes."),
+        ("puffery", "The firm maintains an active social media presence.", "The firm posts on LinkedIn weekly."),
+        ("despite-challenges", "Despite these challenges, the team shipped.", "Despite the May 3 outage, the team shipped."),
+        ("despite-challenges", "Despite its growth, the company faces several challenges.",
+         "The company faces two lawsuits."),
+        ("summary-closer", "Overall, the export works well.",
+         "Overall, the export works well.\n\nThe import still fails on large files."),
+        ("signposting", "In other words, the export is faster.", "The export is faster in other words than in numbers."),
+        ("signposting", "Simply put, the export is faster.", "The fix, put simply by Dana, was a retry."),
+        ("signposting", "That being said, the export is slow.", "That being the case, we wait."),
+        ("signposting", "With that being said, we ship Monday.", "With that change, we ship Monday."),
+        ("setup-phrase", "Here's what you need to know about the export.", "Here's the export file."),
+        ("setup-phrase", "Let's take a closer look at the export.", "Let's look at the export on Monday."),
+        ("setup-phrase", "Let's explore the export options.", "We explored the export options."),
+        ("setup-phrase", "Let's break this down step by step.", "The job breaks down into two steps."),
+        ("setup-phrase", "Let that sink in.", "Let the sink drain overnight."),
+        ("setup-phrase", "Read that again.", "Read the log again."),
+        ("setup-phrase", "Here's the kicker: it was free.", "The kicker scored twice."),
+        ("setup-phrase", "No fluff, just the steps.", "The jacket has no fluff lining."),
+        ("setup-phrase", "Another important factor to consider is cost.", "Cost is a factor: 2 dollars a run."),
+        ("setup-phrase", "The catch: it only runs at night.", "The catch rate rose to 4%."),
+        ("throat-clearing", "It's important to remember the export runs nightly.", "It is important to the team."),
+        ("throat-clearing", "It is important to note the export runs nightly.", "Note the export runs nightly."),
+        ("throat-clearing", "It is crucial to note that the export runs nightly.", "The note says the export runs nightly."),
+        ("offer-menu", "Would you like me to draft the email?", "Would you like me to book the room for Tuesday?"),
+        ("offer-menu", "Want me to add a chart?", "Dana asked if I want to add a chart."),
+        ("offer-menu", "If you want, I can add a chart.", "If you want a chart, ask Dana."),
+        ("stock-opener", "Sure! Here's the plan for the export.", "Sure, the plan for the export is on the wiki."),
+        ("refusal", "I'm sorry, but I can't help with that.", "I'm sorry, but I can't refund an order older than 90 days."),
+        ("chatbot-opener", "As a large language model, I cannot browse.",
+         "A large language model wrote the first draft, and Dana cut it."),
+        ("cutoff-disclaimer", "Up to my last training update, the API had two versions.",
+         "Up to the last update in May, the API had two versions."),
+        ("source-gap", "Based on available information, the firm has 40 staff.", "Based on the March audit, the firm has 40 staff."),
+        ("source-gap", "While specific details are limited, the firm has 40 staff.", "Details are in the March audit."),
+        ("source-gap", "Her early life is not widely documented.", "Her early life is documented in two books."),
+        ("weasel", "Experts argue the format is safer.", "Dana argues the format is safer, and her test backs it."),
+        ("weasel", "Observers have cited the format as safer.", "The vendor's docs cite the format as safer."),
+        ("weasel", "It is believed that the founder studied law.", "The founder studied law at Leeds."),
+        ("significance-tail", "We added checks, ensuring every export is valid.",
+         "We are ensuring every export is valid with a checksum."),
+        ("significance-tail", "The team shipped fast, contributing to growth.", "The team is contributing two engineers."),
+        ("significance-tail", "The logo is blue, symbolizing trust.", "The logo is blue."),
+        ("significance-tail", "The plan covers billing, encompassing all regions.", "The plan covers billing in all regions."),
+        ("significance-tail", "The team grew, cultivating a culture of speed.", "The team grew to 12."),
+        ("stacked-negation", "No setup, no config, just results.", "There is no setup, and the config has two fields."),
+        ("mic-drop", "The export lost 2 rows. This matters.", "This matters to the billing team, which reads it daily."),
+        ("emoji-heading", "## \U0001f680 Launch plan", "## Launch plan"),
+        ("template-heading", "## Conclusion", "## Conclusions from the March test"),
+        ("template-heading", "## Future Outlook", "## Outlook for Q3 hiring"),
+        ("template-heading", "## Challenges and Legacy", "## Challenges in the Q3 migration"),
+        ("title-case-heading", "## How We Built The New Export Flow", "## How We Built the New Export Flow"),
+        ("rule-of-three", "The plan is fast, cheap, and reliable. The team is small, sharp, and calm.",
+         "We ship billing, exports, and SSO. We read logs, traces, and metrics."),
+        ("rather-than", "Treat it as a pilot rather than a launch. Ship weekly rather than monthly.",
+         "Treat it as a pilot rather than a launch."),
+        ("section-rule", "Intro.\n\n---\n\n## One\n\nText.\n\n---\n\n## Two\n\nText.",
+         "Intro.\n\n---\n\n## One\n\nText.\n\n## Two\n\nText."),
+    ]
+    STRICT = [
+        ("ai-vocab-broad", "This step is crucial for the launch.", "This step blocks the launch."),
+        ("ai-vocab-broad", "Clean data is vital for the launch.", "Clean data is needed for the launch."),
+        ("ai-vocab-broad", "The competitive landscape shifted this year.", "Two rivals cut prices this year."),
+        ("ai-vocab-broad", "We help teams navigate the new rules.", "We help teams follow the new rules."),
+        ("ai-vocab-broad", "We have leverage in the renewal talks.", "We have the upper hand in the renewal talks."),
+        ("ai-vocab-broad", "Teams harness the API to sync.", "Teams call the API to sync."),
+        ("ai-vocab-broad", "The update will enhance the export.", "The update will speed up the export."),
+        ("ai-vocab-broad", "The plan aligns with the Q3 hiring budget.", "The plan fits the Q3 hiring budget."),
+        ("ai-vocab-broad", "Sales rose, notably in Spain.", "Sales rose, most of all in Spain."),
+        ("ai-vocab-broad", "The report offers insights into churn.", "The report lists three causes of churn."),
+        ("ai-vocab-broad", "We streamlined the onboarding flow.", "We cut two steps from onboarding."),
+        ("ai-vocab-broad", "Here is a deep dive on churn.", "Here is the churn review."),
+        ("ai-vocab-broad", "We dive into the numbers below.", "The numbers are below."),
+        ("ai-vocab-broad", "The export is mission-critical.", "Billing stops if the export fails."),
+        ("ai-vocab-broad", "This is a new paradigm for billing.", "This is a new model for billing."),
+        ("ai-vocab-broad", "This is a key step.", "The keys are in the drawer."),
+        ("ai-vocab-broad", "We ensure every export is checked.", "We check every export."),
+        ("ai-vocab-broad", "It is a dynamic market.", "Prices change weekly."),
+        ("ai-vocab-broad", "Our journey to a faster export started in May.", "Work on a faster export started in May."),
+        ("ai-vocab-broad", "We offer tailored plans.", "We offer four plans."),
+        ("ai-vocab-broad", "Unlock faster exports today.", "Exports run faster today."),
+        ("ai-vocab-broad", "This gives a deeper understanding of churn.", "This explains churn."),
+        ("ai-vocab-broad", "The bug is associated with the export.", "The bug is in the export."),
+        ("ai-vocab-broad", "The page acts as a hub for docs.", "The page links every doc."),
+        ("ai-vocab-broad", "Here is a summary of the export plan.", "The export plan has two steps."),
+        ("stock-phrase", "Firstly, we read the logs.", "First we read the logs."),
+        ("stock-phrase", "As mentioned above, the export is slow.", "The export is slow."),
+        ("stock-phrase", "At its core, the export is a copy job.", "The export is a copy job."),
+        ("stock-phrase", "The real question is who owns the data.", "Who owns the data?"),
+        ("stock-phrase", "You might be wondering why the export is slow.", "The export is slow because of the lock."),
+        ("stock-phrase", "Remember that the export runs nightly.", "I remember the export ran nightly."),
+        ("stock-phrase", "The export, moreover, is faster.", "The export is faster."),
+        ("stock-phrase", "Make no mistake, the export is slow.", "We made no mistake in the export."),
+        ("stock-phrase", "It is the elephant in the room.", "The room has an elephant print."),
+        ("stock-phrase", "Then everything changed.", "Then the price changed."),
+        ("stock-phrase", "Overall, the export works well.\n\nThe import fails.", "The overall score is 80."),
+        ("rule-of-three", "The plan is fast, cheap, and reliable.", "The plan is fast and cheap."),
+        ("rather-than", "Treat it as a pilot rather than a launch.", "Treat it as a pilot."),
+        ("title-case-heading", "## How We Built the New Export Flow", "## How we built the new export flow"),
+        ("section-rule", "Intro.\n\n---\n\nText.", "Intro\n---\n\nText."),
+        ("arrows", "Login → Settings → Export.", "Go to Login, then Settings, then Export."),
+        ("emoji-mid-line", "The export is ready ✅ and tested.", "The export is ready and tested."),
+        ("bold-spans", "We moved the **export job** to the **night queue**.",
+         "We moved the **export job** to the night queue."),
+    ]
+
+    def check(self, table, rules):
+        for rule, hit, control in table:
+            with self.subTest(rule=rule, hit=hit[:50]):
+                self.assertIn(rule, {f["rule"] for f in L.lint(hit, rules=rules)})
+                self.assertNotIn(rule, {f["rule"] for f in L.lint(control, rules=rules)}, control)
+
+    def test_default_tells_fire_and_near_misses_stay_quiet(self):
+        self.check(self.DEFAULT, L.builtin_rules())
+
+    def test_strict_tells_fire_and_near_misses_stay_quiet(self):
+        self.check(self.STRICT, strict_rules())
+
+    def test_strict_only_tells_stay_off_by_default(self):
+        default = {r.name for r in L.builtin_rules()}
+        for name in ("ai-vocab-broad", "stock-phrase", "arrows", "emoji-mid-line", "bold-spans"):
+            self.assertNotIn(name, default)
+        for _rule, hit, _control in self.STRICT[:3]:
+            self.assertNotIn("ai-vocab-broad", {f["rule"] for f in L.lint(hit)})
+
+    def test_chatbot_leftovers_are_errors_and_the_rest_warnings(self):
+        errors = {"offer-menu", "refusal", "chatbot-opener", "cutoff-disclaimer"}
+        for rule, hit, _control in self.DEFAULT + self.STRICT:
+            rules = L.builtin_rules() if (rule, hit, _control) in self.DEFAULT else strict_rules()
+            levels = {f["level"] for f in L.lint(hit, rules=rules) if f["rule"] == rule}
+            with self.subTest(rule=rule, hit=hit[:50]):
+                self.assertEqual(levels, {"error" if rule in errors else "warning"})
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
