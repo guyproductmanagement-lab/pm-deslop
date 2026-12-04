@@ -354,13 +354,13 @@ Everything lives in `~/.deslop/`:
 - `receipts/`: one file per checked text, holding salted hashes and which checks ran, no plain text
 - `salt`: a random key made once per store; every receipt hash is keyed with it, so a short line cannot be guessed back from its hash. A receipt from an older version that held the text is rewritten as hashes the first time it is read; one of unsalted hashes is not read, so that text needs check again
 
-To learn from a correction you state, the skill runs this when you tell Claude "touch base again? say talk":
+To learn from a correction you state: say Claude wrote "Let's touch base on Monday" and you replied "say talk instead of touch base". The skill then runs:
 
 ```bash
-deslop.py learn add --phrase "touch base" --quote "touch base again? say talk" --say "talk"
+deslop.py learn add --phrase "touch base" --quote "say talk instead of touch base" --say "talk"
 ```
 
-That is one correction, so it makes a warning. Had you said "stop writing touch base", the quote states a rule, and the same command makes an error at once (see the list below).
+From then on, "touch base" in a draft is flagged, with "talk" as the word to use. That is one correction, so it makes a warning. Had you said "stop writing touch base", the quote states a rule, and the same command makes an error at once (see the list below).
 
 To learn from an edit you make, compare Claude's draft with the version you kept:
 
