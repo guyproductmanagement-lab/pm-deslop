@@ -113,7 +113,11 @@ SCALE_SUF = {"k", "K", "M", "B", "bn"}
 ORDINAL = {"st", "nd", "rd", "th"}
 VERSION = re.compile(r"(?i)(?<![\w.])v\d+(?:\.\d+)*\b")
 LIST_MARK = re.compile(r"^\s*\d+[.)]\s")
-MULTI = re.compile(r"\b[A-Z][a-zA-Z0-9'\u2019]*(?:[ \t]+[A-Z][a-zA-Z0-9'\u2019]*)+")
+# A quarter or half ("Q2", "H1", "FY26") is a date, never a word of a name: "Audit Logs Q2 2027"
+# is the name "Audit Logs" and the quarter Q2 2027.
+_NOT_NAME_WORD = r"(?!(?:Q[1-4]|H[12]|FY\d{0,4})\b)"
+MULTI = re.compile(r"\b" + _NOT_NAME_WORD + r"[A-Z][a-zA-Z0-9'\u2019]*(?:[ \t]+" + _NOT_NAME_WORD +
+                   r"[A-Z][a-zA-Z0-9'\u2019]*)+")
 SINGLE = re.compile(r"\b[A-Z][a-z][a-zA-Z0-9'\u2019]*\b")
 START = re.compile(r"(?:^|[.!?:|]\s+|^\s*(?:[-*+>]|\d+[.)]|#{1,6}|\*\*|__)\s*)\W*$")
 
@@ -261,6 +265,26 @@ def _adverb(w):
     return any(_ADJ_TAIL.search(f) or is_common(f) for f in forms)
 
 
+_WORD_ANY = re.compile(r"[A-Za-z][A-Za-z'\u2019]*")
+
+
+def _starts_only(text, w):
+    """Every place text writes w opens a sentence, a line, a list item or a label."""
+    hits = list(re.finditer(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])", text))
+    return bool(hits) and all(at_start(text[max(0, m.start() - PREFIX_WINDOW):m.start()]) for m in hits)
+
+
+def _opener_kept(w, before, after):
+    """A one-word "name" read only where a sentence opens ("Exports are limited", "Seat count
+    rose") is an ordinary word when the other text keeps it, in any case or inflection ("Export
+    limits", "Seats grew", "every contract")."""
+    if " " in w or not any(c.islower() for c in w) or not _starts_only(before, w):
+        return False
+    forms = base_forms(strip_poss(w).lower())
+    words_ = {x.lower() for x in _WORD_ANY.findall(after)}
+    return any(forms & base_forms(x) for x in words_)
+
+
 def plain_word(word, lowers=frozenset()):
     """A capitalised word that reads as an ordinary word, not a name, when it opens a sentence: a
     frequent English word or an inflection of one, one ending in -ing or -ed, an adverb made from
@@ -376,7 +400,8 @@ FACTS = [
     ("number", VNUMBER),
     # Words join on spaces or tabs only: a name ending one line and another starting a later one
     # must not make one fake name.
-    ("name", re.compile(r"\b(?:[A-Z][a-zA-Z0-9]+(?:[ \t]+[A-Z][a-zA-Z0-9]+)+)\b")),
+    ("name", re.compile(r"\b(?:" + _NOT_NAME_WORD + r"[A-Z][a-zA-Z0-9]+(?:[ \t]+" + _NOT_NAME_WORD +
+                        r"[A-Z][a-zA-Z0-9]+)+)\b")),
     ("quote", re.compile('"[^"\\n]{2,}"|\u201c[^\u201d\\n]{2,}\u201d')),
 ]
 NAME_RX = dict(FACTS)["name"]
@@ -607,10 +632,34 @@ TIME_SUBJECT = {"last", "next", "past", "this", "previous", "prior", "current", 
                 "earlier", "now", "today", "yesterday", "tomorrow"}
 
 
+# Verbs and verb-made prepositions that follow a value as its sentence's verb, never as what it
+# counts: "$12K remains", "Deals over $75K need VP approval", "fell to 0.42% following the patch",
+# "3.9 adds audit log export".
+VERB_AFTER = {"need", "needs", "needed", "require", "requires", "required", "remain", "remains",
+              "remained", "following", "follows", "followed", "add", "adds", "added", "include",
+              "includes", "included", "mean", "means", "meant", "apply", "applies", "applied",
+              "qualify", "qualifies", "qualified", "trigger", "triggers", "triggered", "get", "gets",
+              "got", "go", "goes", "went", "become", "becomes", "became", "stay", "stays", "stayed",
+              "cover", "covers", "covered", "introduce", "introduces", "introduced", "unlock",
+              "unlocks", "unlocked", "should", "must", "may", "might", "can", "could", "would",
+              "shall", "after", "before", "since", "until", "because", "despite", "during", "via",
+              "versus", "vs"}
+# Verbs that are also nouns a count can take ("5 ships", "3 runs"): read as verbs only after a
+# sum or a percent ("Orders above $500 ship free").
+VERB_AFTER_VALUE = {"ship", "ships", "shipped", "run", "runs", "pay", "pays", "paid", "sell",
+                    "sells", "sold", "cost", "costs", "count", "counts", "drop", "drops", "fall",
+                    "falls", "rise", "rises", "grow", "grows", "move", "moves", "renew", "renews",
+                    "expire", "expires", "need", "work", "works", "return", "returns", "change",
+                    "changes", "start", "starts", "end", "ends", "close", "closes", "open", "opens"}
+_MONEY_END = re.compile(r"(?:%|[$\u20ac\u00a3\u00a5][\d.,]+\s*(?:[kKmMbB]|bn|BN)?)$")
+
+
 def _head_words(text, pos):
     """Stems of what the number ending at pos counts: up to three words after it, up to the first
     word that counts nothing ("teams across" gives "team"); "of the" is passed over ("3 of the
-    bugs"); a hyphened noun counts ("40-person"). () when there is none."""
+    bugs"); a hyphened noun counts ("40-person"); a verb ends it ("$12K remains"); a period word
+    before a noun is the rate, not the noun ("99.95% monthly uptime"). () when there is none."""
+    money = bool(_MONEY_END.search(text, max(0, pos - 24), pos))
     hy = _HYPHEN_HEAD.match(text, pos, pos + 40)
     if hy:
         return (_count_stem(hy.group(1)),)
@@ -625,11 +674,16 @@ def _head_words(text, pos):
     out = []
     for i, t in enumerate(toks):
         t = t.strip("-'’")
-        if not t or _stop_word(t.lower()) or len(out) >= HEAD_WORDS:
+        lt = t.lower()
+        if not t or _stop_word(lt) or len(out) >= HEAD_WORDS or lt in VERB_AFTER or \
+                (money and lt in VERB_AFTER_VALUE):
             break
-        # "$49 monthly" counts no "monthly": it is the rate (see _rate).
-        if t.lower() in _PERIOD_ADV and (i + 1 == len(toks) or _stop_word(toks[i + 1].lower())):
-            break
+        # "$49 monthly" counts no "monthly": it is the rate (see _rate); in "99.95% monthly uptime"
+        # the noun is "uptime".
+        if lt in _PERIOD_ADV:
+            if i + 1 == len(toks) or _stop_word(toks[i + 1].lower()):
+                break
+            continue
         out.append(_count_stem(t))
     return tuple(out)
 
@@ -662,7 +716,7 @@ def _label_words(text, start):
     else:
         m = _LABEL.search(before[-80:]) or (_LINE_LABEL.match(before) if whole else None)
         lab = m.group(1) if m else ""
-    st = _subject_toks(lab)[-HEAD_WORDS:]
+    st = _subject_toks(lab, row=True)[-HEAD_WORDS:]
     keys = [k for k, _w in st]
     hw = [k for k, _w in _subject_toks(head)][-HEAD_WORDS:]
     return tuple(keys + [k for k in hw if k not in keys]), " ".join(w for _k, w in st)
@@ -674,7 +728,7 @@ def _date_key(cands):
     return f"date:{mo}-{d}" if d else f"date:{y}-{mo}"
 
 
-def _subject_toks(s):
+def _subject_toks(s, row=False):
     """[(key, word)] of the subject words in s, in order: an id ("PAY-412") and a date ("June 3")
     whole, then every other word as ctx_key reads it."""
     out, spans = [], []
@@ -687,6 +741,8 @@ def _subject_toks(s):
     rest = _blank_spans(s, spans) if spans else s
     for m in _CTX_TOK.finditer(rest):
         k = ctx_key(m.group(0))
+        if not k and row and m.group(0).lower() in MONTHS:
+            k = m.group(0).lower()
         if k:
             out.append((m.start(), k, m.group(0)))
     return [(k, w) for _p, k, w in sorted(out)]
@@ -759,6 +815,10 @@ _CMP_TRAIL = re.compile(r"\+(?![\w$])|[ \t]+(?:or|and)[ \t]+(?:(more|later|above
 _TO_NEXT = re.compile(r"[ \t]+to[ \t]+(?:(?i:version|ver\.?|release)[ \t]+|[vV](?=\d))?"
                       r"[-+\u2212$\u20ac\u00a3\u00a5]?\d")
 _VERSION_WORDS = {"version", "versions", "ver", "v", "release"}
+_WILD = re.compile(r"(?:\.[xX*])+(?![\w])")
+_PRICE_FLOOR = {("start", "at"), ("starts", "at"), ("starting", "at"), ("started", "at"), ("begin", "at"),
+                ("begins", "at"), ("beginning", "at"), ("starting", "from"), ("start", "from"),
+                ("starts", "from")}
 # "4 minutes, down from 19", "12% up from 9%": the number before "from" is the "to" end.
 _FROM_NEXT = re.compile(r"(?:[ \t]+[A-Za-z][A-Za-z'-]*){0,3}(?:,[ \t]*(?:(?:up|down)[ \t]+)?|[ \t]+(?:up|down)[ \t]+)"
                         r"from[ \t]+[-+\u2212$\u20ac\u00a3\u00a5]?\d", re.I)
@@ -783,6 +843,22 @@ def _period(w):
     return _PERIOD_WORDS.get(w)
 
 
+def _lone_from(text, start):
+    """The "from" before start opens its sentence's only value, with no change said before it:
+    "Pricing: from $49 per month", not "rose to $2.6M from $2.1M"."""
+    pre = text[max(0, start - 120):start]
+    cut = max(pre.rfind("\n"), max((m.end() for m in _SENT_END.finditer(pre)), default=-1))
+    pre = pre[cut + 1:] if cut >= 0 else pre
+    if re.search(r"\d", pre):
+        return False
+    post = text[start:start + 120]
+    stop = _SENT_END.search(post)
+    post = post[:stop.start()] if stop else post
+    if re.search(r"(?i)\b(?:to|through|until|till)[ \t]+[$\u20ac\u00a3\u00a5]?\d", post.split("\n")[0]):
+        return False
+    return not any(w.lower() in _DIR_OF for w in re.findall(r"[A-Za-z]+", pre))
+
+
 def _num_parts(text, start, end, sign="", rate_at=None, span=False):
     """(sign, direction, bound, weak bound, rate, role) of the number at text[start:end]; see
     above.
@@ -796,9 +872,11 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
     off = base + (cut.end() if cut else 0)
     toks = list(_PREV_TOK.finditer(text, off, start))
     # "at least version 3.2", "from v6.3": the version word is part of the number.
+    versioned = (start > 0 and text[start - 1] in "vV")
     while toks and toks[-1].group(0).lower() in _VERSION_WORDS and \
             (toks[-1].group(0).lower() != "release" or "." in text[start:end]):
         toks.pop()
+        versioned = True
     prev = [m.group(0).lower() for m in toks]
     used = 0
     sign = SIGNS.get(sign or "", "")
@@ -816,12 +894,21 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
     elif prev and prev[-1] in _CMP_WEAK:
         cmp_, weak, used = _CMP_WEAK[prev[-1]], True, 1
         # "under 2%", "over $50K": before a percent or an amount it is a bound, not another word.
-        if cmp_ != "approx" and re.search(r"[%$\u20ac\u00a3\u00a5]", text[start:end]):
+        # "below version 4.1": before a version too.
+        if cmp_ != "approx" and (versioned or re.search(r"[%$\u20ac\u00a3\u00a5]", text[start:end])):
             weak = False
-    tr = _CMP_TRAIL.match(text, end)
+    # "6.x or earlier": a version family's wildcard sits between the number and its bound.
+    wild = _WILD.match(text, end)
+    tr = _CMP_TRAIL.match(text, wild.end() if wild else end)
     if tr and not cmp_:
         cmp_ = "le" if tr.group(2) else "ge"
         weak = False
+    price_floor = False
+    if not cmp_ and re.search(r"[$\u20ac\u00a3\u00a5]", text[start:end]) and (
+            tuple(prev[-2:]) in _PRICE_FLOOR or (prev and prev[-1] == "from" and not _TO_NEXT.match(text, end)
+                                                 and not _FROM_NEXT.match(text, end) and _lone_from(text, start))):
+        # "Plans start at $49", "Pricing: from $49 per month": the lowest price, not the price.
+        cmp_, used, price_floor = "ge", (2 if tuple(prev[-2:]) in _PRICE_FLOOR else 1), True
     direction = ""
     if not cmp_ or weak:
         n = len(prev) - 1
@@ -831,7 +918,9 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
             direction = _DIR_OF[prev[n]]
             used = max(used, len(prev) - n)
     role = ""
-    if prev and prev[-1] == "from":
+    if price_floor:
+        pass
+    elif prev and prev[-1] == "from":
         role = "from"
     elif prev and prev[-1] == "to" and not cmp_:
         role = "to"
@@ -847,6 +936,11 @@ def _num_parts(text, start, end, sign="", rate_at=None, span=False):
 
 _BILLED = re.compile(r",[ \t]*(?:billed|paid|charged|invoiced|renewed)[ \t]+"
                      r"([a-z]+ly|(?:per|every|each|a|an)[ \t]+[a-z]+)\b", re.I)
+
+
+# Verbs of duration that open a clause after a value: "v6.0 takes about an hour".
+_RATE_VERBS = {"take", "takes", "took", "taking", "last", "lasts", "lasted", "lasting", "is", "are",
+               "was", "were", "runs", "ran"}
 
 
 def _rate(text, end, span=False):
@@ -883,7 +977,8 @@ def _rate(text, end, span=False):
             out.add(_period(nxt) or _count_stem(nxt))
         elif t in ("a", "an") and _period(nxt) and after not in _NOT_RATE_AFTER:
             out.add(_period(nxt))
-        elif t in _PERIOD_ADV and (not nxt or _stop_word(nxt.lower())):
+        elif t in _PERIOD_ADV and not out:
+            # "$49 monthly", "99.95% monthly uptime": per month.
             out.add(_PERIOD_ADV[t])
             last = toks[i].end()
             i += 1
@@ -897,7 +992,8 @@ def _rate(text, end, span=False):
                 # "the 1st of every month"
                 i += 1
                 continue
-            if out or skipped >= HEAD_WORDS or not t[:1].isalpha() or _stop_word(t):
+            # A verb or an adverb ends the noun: "v6.0 takes roughly an hour" is no rate of v6.0.
+            if out or skipped >= HEAD_WORDS or not t[:1].isalpha() or _stop_word(t) or t in VERB_AFTER                     or t in _RATE_VERBS or (len(t) > 4 and t.endswith("ly")):
                 break
             skipped += 1
             i += 1
@@ -1086,6 +1182,10 @@ class _Clauses:
                 last = None
         self._starts = starts
 
+    def group(self, pos):
+        """The clause at pos, as an index."""
+        return self._group_of[self._bisect.bisect_right(self._starts, pos) - 1]
+
     def words(self, pos, own=()):
         """{key: word} of the clause at pos, less one copy of each key in own (the fact's own
         words), or {} when the clause holds more than CTX_FACTS facts."""
@@ -1245,8 +1345,9 @@ def number_occurrences(text, after=False):
             label, label_text = (ctx_key(platform.group(1)) or platform.group(1).lower(),), platform.group(1)
         else:
             label, label_text = ((), "") if words_ else _label_words(orig, start)
-        if not words_ and not label:
-            # "3-5 weeks", "between 3 and 5 weeks": the low end takes the high end's unit and rate.
+        if not words_ and not version and not platform:
+            # "3-5 weeks", "between 3 and 5 weeks", "Signups: 2,300 to 3,100 per month": the low end
+            # takes the high end's unit and rate, with a label or without.
             rng = _RANGE_LOW.match(text, end)
             hi = VNUMBER.match(text, rng.start("hi")) if rng else None
             if hi:
@@ -1286,11 +1387,17 @@ def number_occurrences(text, after=False):
         glued = start - 1 if version and bare[:1] in "vV" else start
         own = [ctx_key(w) for w in _CTX_TOK.findall(text[glued:end]) if any(c.isdigit() for c in w)]
         ctx = clauses.words(start, own)
+        if label and not version and not platform:
+            # A label names its value's subject, whatever its case: "- may: 1,410".
+            ctx = dict(ctx)
+            for k in label:
+                ctx.setdefault(k, k)
         row = _row_label(orig, start)
         if row:
-            # A table cell's subject is its row: "| Q1 2026 | $3.1M |", "| PAY-412 | 3 days |".
+            # A table cell's subject is its row: "| Q1 2026 | $3.1M |", "| PAY-412 | 3 days |",
+            # "| may | 1,410 |": every word of the first cell, a month in any case.
             ctx = dict(ctx)
-            for k, w in _subject_toks(row):
+            for k, w in _subject_toks(row, row=True):
                 ctx.setdefault(k, w)
         soft = False
         if not words_ and not label and not own_unit and not ord_ and not version and not platform and out:
@@ -1303,6 +1410,26 @@ def number_occurrences(text, after=False):
                 words_, soft = q.words, True
         out.append(Num(val, cur, unit, pct, ord_, words_, label, shown.strip(), bare, parts, ctx))
         out[-1].pos, out[-1].soft = start, soft
+    # A value's companion of its own kind in its clause is no subject: in "Activation: from 61% to
+    # 58%" the 58% moves with the 61% when the row is traded, so it cannot tell the rows apart. A
+    # year or a named number ("Tier 2", "Q1 2026") still can.
+    comp = {}
+    for n in out:
+        if (n.words or n.cur or n.pct or n.role) and not _is_year(n) and n.label != VERSION_LABEL:
+            g = clauses.group(n.pos)
+            for w in _CTX_TOK.findall(n.bare):
+                if _has_digit(w):
+                    comp.setdefault((g, n.cur, n.pct), set()).add(ctx_key(w))
+    for n in out:
+        if not n.ctx:
+            continue
+        # Intersect from the small side: one clause may hold thousands of values.
+        group = comp.get((clauses.group(n.pos), n.cur, n.pct))
+        drop = {k for k in n.ctx if k in group} if group else set()
+        if drop:
+            drop -= {ctx_key(w) for w in _CTX_TOK.findall(n.bare) if _has_digit(w)}
+        if drop:
+            n.ctx = {k: w for k, w in n.ctx.items() if k not in drop}
     return out
 
 
@@ -1402,6 +1529,28 @@ def date_occurrences(text):
     return out
 
 
+_BARE_YEAR = re.compile(r"(?<![\w$\u20ac\u00a3\u00a5.,-])(?:19|20)\d\d(?![\w%.,]|-\d)")
+
+
+def period_occurrences(text):
+    """[Num-like] for every quarter, half or year standing alone ("Q3", "Q3 2027", "H1", "2024"),
+    with its bound: "before Q3" is not "in Q3", "before 2024" is not "in 2024". A full date is
+    read by date_occurrences."""
+    hits = [(m.start(), m.end(), m.group(0)) for m in QUARTER.finditer(text)]
+    spans = [(a, b) for a, b, _r in hits] + [(a, b) for a, b, _r, _c in date_hits(text)]
+    blanked = _blank_spans(text, spans) if spans else text
+    hits += [(m.start(), m.end(), m.group(0)) for m in _BARE_YEAR.finditer(blanked)]
+    starts = {h[0] for h in hits}
+    out = []
+    for a, b, raw in sorted(hits):
+        parts, qs, qe = _mark_parts(text, a, b, starts)
+        val = re.sub(r"[\s']", "", raw).upper()
+        n = Num(val, "", None, False, False, (), (), text[qs:qe], raw, parts)
+        n.pos = a
+        out.append(n)
+    return out
+
+
 def id_occurrences(text):
     """[Num-like] for every id in text ("ENG-2041"), with its span end: "from ENG-2041 to
     ENG-2056". An id has no bound: "after ENG-2041" is an order of work, said in words."""
@@ -1452,9 +1601,27 @@ def name_occurrences(text, names):
             hits.append((m.start(), nm))
     if not hits or len(hits) > 2000:
         return []
+    # A name inside a longer one is that name, not a fact of its own: "Audit Logs" in a row is
+    # one fact, not three ("Audit", "Logs"), so the row still has few enough facts to read its
+    # subject.
+    hits.sort(key=lambda h: (h[0], -len(h[1])))
+    kept, reach = [], -1
+    for p, nm in hits:
+        if p + len(nm) <= reach:
+            continue
+        kept.append((p, nm))
+        reach = max(reach, p + len(nm))
+    hits = kept
+    # An id is one subject word, "CORE-77", not a name "CORE" and a number 77.
+    ids = [(m.start(), m.end(), m.group(0)) for m in TICKET.finditer(text)]
+    if ids:
+        hits = [(p, nm) for p, nm in hits if not any(a <= p < b for a, b, _i in ids)]
+        if not hits:
+            return []
     dh = date_hits(text)
-    blanked = _blank_spans(text, [(a, b) for a, b, _r, _c in dh]) if dh else text
-    clauses = _Clauses(blanked, [p for p, _n in hits], rows=True)
+    blanked = _blank_spans(text, [(a, b) for a, b, _r, _c in dh] + [(a, b) for a, b, _i in ids])
+    clauses = _Clauses(blanked, [p for p, _n in hits], rows=True,
+                       extras=[(a, i.lower(), i) for a, _b, i in ids])
     subj = {ctx_key(m.group(1)) for m in _SUBJECT_NUM.finditer(blanked)}
     out = []
     for p, nm in hits:
@@ -1531,7 +1698,8 @@ def _num_match(b, a, value=True, parts=True, noun=True):
     if parts and (not _sign_ok(b, a) or not _cmp_ok(b, a) or not _role_ok(b, a)):
         return False
     if b.unit:
-        return a.unit == b.unit
+        # "3 days, down from 9": the 9 counts the days it does not repeat.
+        return a.unit == b.unit or (a.soft and not a.unit and a.words == b.words)
     if not noun or (_is_year(b) and _is_year(a)):
         return True
     bw, aw = b.words or b.label, a.words or a.label
@@ -1768,7 +1936,8 @@ def lost_dates(before, after):
     swapped = _swaps(bd, lambda b: ad, lambda b, a: date_ok(b.val, a.val),
                      lambda b, q: not date_ok(b.val, q.val))
     return [(f"{b.bare} (swapped with {q.bare})", b.bare) for b, q in swapped] + \
-        _mark_changes(bd, ad, lambda b, a: date_ok(b.val, a.val))
+        _mark_changes(bd, ad, lambda b, a: date_ok(b.val, a.val)) + \
+        _mark_changes(period_occurrences(before), period_occurrences(after), lambda b, a: a.val == b.val)
 
 
 def lost_id_parts(before, after):
@@ -2173,7 +2342,7 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     for kind in ("number", "name"):
         if kind in lost_by:
             lost_by[kind] = [v for v in lost_by[kind] if v not in inner
-                             and not (kind == "name" and v in months)
+                             and not (kind == "name" and (v in months or _opener_kept(v, before, after)))
                              and not (kind == "number" and lost_nums[v] in inner)]
     # Two dates traded between two subjects ("API freeze: May 4", "Code freeze: May 18").
     swapped_dates = dict(lost_dates(before, after))
@@ -2352,6 +2521,7 @@ class Sources:
         self.parts = {}       # value -> [Parts]: "-2%" gives 2 -> [a minus sign]
         self._same_cache = {}
         self._text_cache = {}
+        self._line_ctx = {}
         last = None     # (unit, heads, end, currency, percent) of the number before
         for m in NUMBER.finditer(raw):
             vals = num_keys(m)
@@ -2422,18 +2592,30 @@ class Sources:
             self._text_cache[s] = hit
         return hit
 
-    def parts_ok(self, keys, parts):
+    def parts_ok(self, keys, parts, line=""):
         """A number with a sign, a bound or a rate is backed only by a source number that says
         the same: "-2%" by "-2%" or "down 2%", "at least 5" by "at least 5" or "5 or more",
         "$49 per year" by "$49 per year". A source number with no rate says nothing either way,
-        and a hedge ("about 40") or a dropped bound adds no fact."""
+        and a hedge ("about 40") or a dropped bound adds no fact. A rate the line says in other
+        words agrees, as verify reads it: "600 requests per minute per key" backs "Each key gets
+        600 requests a minute"."""
         r = Parts(*parts)
         occ = [o for k in keys for o in self.parts.get(k, ())]
         if not occ:
             return True
+        def in_words(o):
+            # Read the line's words only when two rates disagree, once per line.
+            if not line:
+                return False
+            ctx = self._line_ctx.get(line)
+            if ctx is None:
+                ctx = self._line_ctx[line] = {k for k in map(ctx_key, _CTX_TOK.findall(line)) if k}
+            return any(_rate_forms_ok(fo, ctx, fr, ctx) for fo in _rate_forms(o.rate)
+                       for fr in _rate_forms(r.rate))
         return any(_sign_ok(o, r) and _role_ok(o, r)
                    and (not r.cmp or r.weak or r.cmp == "approx" or o.cmp == r.cmp)
-                   and (not r.rate or not o.rate or _rates_agree(o.rate, r.rate)) for o in occ)
+                   and (not r.rate or not o.rate or _rates_agree(o.rate, r.rate) or in_words(o))
+                   for o in occ)
 
     def currency_ok(self, keys, cur):
         """A number with a currency is backed only by the same number in the same currency: "$5"
@@ -2523,7 +2705,7 @@ def unit_of(m):
         return u
     nxt = m.group("noun")
     if not nxt or m.group("suf") or _stop_word(nxt.lower()) or nxt.lower() in CUR_WORD \
-            or not nxt[:1].isalpha():
+            or not nxt[:1].isalpha() or nxt.lower() in VERB_AFTER:
         return None
     return _stem(nxt)
 
@@ -2651,7 +2833,7 @@ def _extract_line(items, no, line, names, lowers, header=False):
         pct, suf, nxt = m.group("pct"), m.group("suf"), m.group("noun")
         show_end = m.end("mag") if m.group("mag") else (
             m.end("suf") if suf else (m.end("pct") if pct else m.end("core")))
-        if nxt and not _stop_word(nxt.lower()):
+        if nxt and not _stop_word(nxt.lower()) and nxt.lower() not in VERB_AFTER:
             show_end = m.end("noun")
         shown = work[m.start():show_end].strip()
         parts = _num_parts(work, m.start(), _num_end(m), m.group("sign"))
@@ -2691,6 +2873,13 @@ def _extract_line(items, no, line, names, lowers, header=False):
                 parts.pop(0)
         if len(parts) >= 2:
             nm = strip_poss(" ".join(parts))
+            # "SOC 2 Type II", "Office 365 E5", "Tier 2 Support": a number blanked inside the
+            # name stays in it, so the name is the one the source writes.
+            whole = orig[m.start():m.end()].split()
+            dropped = len(m.group(0).split()) - len(parts)
+            if len(whole) > len(parts) and all(re.fullmatch(r"[A-Za-z][A-Za-z0-9'\u2019]*|\d+(?:\.\d+)*", w)
+                                               for w in whole):
+                nm = strip_poss(" ".join(whole[dropped:]))
             if not header or nm.lower() in names or any(_strong_name(p) for p in parts):
                 items.append((no, "name", nm, nm, orig, None))
             spans.append((m.start(), m.end()))
@@ -2735,7 +2924,7 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             # customers" count customers, whichever of them is the source.
             ok = (bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur)
                   and (srcs.unit_ok(keys, unit) or srcs.head_ok(keys, heads))
-                  and srcs.parts_ok(keys, parts))
+                  and srcs.parts_ok(keys, parts, line))
         elif kind == "number":
             ok = bool(key & srcs.numbers)
         elif kind == "version":
@@ -2755,6 +2944,7 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
     # A date or id the sources hold, with a bound or span end none of them gives it: "until
     # March 3" turned into "from March 3", "before March 3" where a source says "on March 3".
     for kind, occ, same in (("date", date_occurrences, lambda r, o: date_ok(r.val, o.val)),
+                            ("date", period_occurrences, lambda r, o: r.val == o.val),
                             ("id", id_occurrences, lambda r, o: r.val == o.val)):
         so = None
         for r in _mark_uniq(occ(rewrite)).values():
@@ -2816,19 +3006,35 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
         elif neg and sp and not sn:
             new.append((no, "negation", f"not {w} (no source negates it)", lines[no - 1]))
             seen.add(stem)
+    if allow:
+        # Every report has a way out: the token as printed, passed to --allow-drop, clears it.
+        new = [x for x in new if _allowed(x[2], allow) is None and not _number_waived(x[2], allow)]
     return new
 
 
 def _subject_word(own, raw, pos):
     """The word of own [(key, word)] that best names a subject, for a report line: a date, id,
-    digit token first, then a time word with the word after it ("last quarter"), then the first
-    other word."""
+    digit token first, then a time word with the word after it ("last quarter"), then the other
+    word nearest the value ("10,000 rows on Free" names "Free", not the sentence's "Exports"); a
+    one-letter word takes the word before it ("Team A")."""
+    lo = max(0, pos - 160)
+    near_txt = raw[lo:pos + 160]
+
+    def dist(w):
+        hits = [lo + m.start() for m in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(w) + r"(?![A-Za-z0-9])",
+                                                    near_txt)]
+        return min((abs(h - pos) for h in hits), default=10 ** 6)
+
     def rank(kw):
-        k, _w = kw
+        k, w = kw
         if k.startswith("date:") or _has_digit(k):
-            return 0
-        return 1 if k in TIME_SUBJECT else 2
+            return (0, False, dist(w))
+        return (1 if k in TIME_SUBJECT else 2, not w[:1].isupper(), dist(w))
     k, w = min(own, key=rank)
+    if len(w) == 1 and w.isalpha():
+        prev = re.search(r"([A-Z][A-Za-z]+)[ \t]+" + re.escape(w) + r"(?![A-Za-z0-9])", near_txt)
+        if prev:
+            w = prev.group(0)
     if k in TIME_SUBJECT:
         near = [m for m in re.finditer(r"\b" + re.escape(w) + r"[ \t]+([A-Za-z]+)", raw[max(0, pos - 80):pos + 80])]
         if near:
