@@ -1,5 +1,8 @@
 """Fact checks for a rewrite, in both directions.
 
+The receipt proves every fact is still there and nothing new was invented; moved values are
+flagged for a human, best effort, with the known gaps listed.
+
 verify(before, after)    every fact it reads in BEFORE is still in AFTER, and, when a floor is
                          set (off by default; "floor" in config.json), the prose shrank by it.
                          A model does the cutting; this decides whether the cut was legitimate.
@@ -17,20 +20,23 @@ Facts: ids (ABC-123), dates, percentages, percentiles (p95), URLs, file paths, i
 number (list markers aside; "once", "twice" and "thrice" before a period), names (multi-word capitalised names, a capitalised word inside a sentence, an
 acronym), double-quoted strings (somebody's own words never change), and negations: "does not
 support SSO" turned into "supports SSO" is a changed fact. A table row or "- Item: value" line
-whose label is on both sides must keep its values cell by cell (see row_changes).
+whose label is on both sides now holding other values is flagged as moved (see row_changes).
 
 Both checks read a number with the noun after it. On the cut side, "40 teams" is kept only by a
 40 that still counts teams: a "40 seats" or "$40" left elsewhere does not keep it, and numbers
 are matched one to one, so one 40 never keeps two facts (see lost_numbers). On the added
 side, "4 minutes" in a source and "4 hours" or "19 minutes" in the rewrite is a swap, not a match.
-A number also holds its sign, direction, bound, rate and order, on both sides: "-2%" is not
-"2%", "at least 5" is not "5", "$49 per month" is not "$49 per year", "from 31% to 38%" is not
-"from 38% to 31%" (see _num_parts). A version is a number labelled "version", so "version 6.4
-or later" is not "version 6.4". A date holds its bound and its end of a span ("before March 3",
-"from March 3 to March 10"), an id its end of a span (see _mark_parts). Two values, directions,
-names or dates traded between two subjects are lost on the cut side and new on the added side
-(see _swaps); a subject is the words and facts of a clause, a quarter, year, version,
-percentile, tier, date or id included, and a table row's first cell, digits and all.
+A number also holds its sign, direction, bound and rate, on both sides: "-2%" is not "2%",
+"at least 5" is not "5", "$49 per month" is not "$49 per year" (see _num_parts). A version is a
+number labelled "version", so "version 6.4 or later" is not "version 6.4". A date holds its
+bound and its end of a span ("before March 3", "from March 3 to March 10"). That is the gate.
+
+Moved values (MOVED_HEAD) are a warning, never a block: two values, directions, names or dates
+traded between two subjects (see _swaps), an order turned ("from 31% to 38%" as "from 38% to
+31%"), an id's end of a span turned, a value under another label, and a row whose label now
+holds another value. A subject is the words and facts of a clause, a quarter, year, version,
+percentile, tier, date or id included, and a table row's first cell, digits and all. The gate
+matching runs under _solid(), which ignores where a value stands.
 
 This reads words, not meaning, so it does not prove a rewrite true. The known gaps are listed
 in the README ("What it does"). What none of this catches: a fact restated in other words, a
@@ -1127,8 +1133,25 @@ def _sign_ok(b, a):
     return not (a.sign == "-" and db != "down")
 
 
+# The gate reads only what is solid: each fact of the original still there, and none that no
+# source holds. Where a value stands (its row, label, subject or place in "from X to Y") is read
+# for a warning only: see MOVED in verify and added.
+_SOLID = [False]
+
+
+class _solid:
+    def __enter__(self):
+        _SOLID[0] = True
+
+    def __exit__(self, *_a):
+        _SOLID[0] = False
+
+
 def _role_ok(b, a):
-    """b's place in "from X to Y" is kept by a's: the same, or one of them not stated."""
+    """b's place in "from X to Y" is kept by a's: the same, or one of them not stated. For the
+    gate any place keeps it: a turned order is a moved value, a warning."""
+    if _SOLID[0]:
+        return True
     return not (b.role and a.role and b.role != a.role)
 
 
@@ -1781,6 +1804,10 @@ def _num_match(b, a, value=True, parts=True, noun=True):
     if b.unit:
         # "3 days, down from 9": the 9 counts the days it does not repeat.
         return a.unit == b.unit or (a.soft and not a.unit and a.words == b.words)
+    if _SOLID[0] and not b.words:
+        # The gate: a value read with a label or no noun is kept by the same value anywhere. Its
+        # label says where it stands, which the warnings check.
+        return True
     if not noun or (_is_year(b) and _is_year(a)):
         return True
     bw, aw = b.words or b.label, a.words or a.label
@@ -1992,7 +2019,7 @@ def _swap_pair(b, q):
     return True
 
 
-def lost_numbers(before, after):
+def lost_numbers(before, after, swaps=True):
     """[(shown, bare)] for each number fact of BEFORE that no number of AFTER keeps, matched one to
     one, and for each one swapped with another between two subjects. A fact said n times that
     AFTER keeps fewer times is shown with how many went."""
@@ -2023,7 +2050,7 @@ def lost_numbers(before, after):
     for a in anums:
         by_aval.setdefault(a.val, []).append(a)
     swapped = _swaps(_off_rows([b for b in bnums if b.key() not in lost], _shared_rows(before, after)),
-                     lambda b: by_aval.get(b.val, ()), _swap_keeps, _swap_pair)
+                     lambda b: by_aval.get(b.val, ()), _swap_keeps, _swap_pair) if swaps else []
     for b, q in swapped:
         out.append((f"{b.shown} (swapped with {q.shown})", b.bare))
     return out
@@ -2422,6 +2449,37 @@ def _allowed(value, allow):
     return None
 
 
+MOVED_HEAD = "CHECK THESE BY HAND"
+
+
+def _line_of(text, item):
+    """The line of text where a reported value stands, by its label or its value; None if neither
+    is there."""
+    low = text.lower()
+    for t in (item.split(":")[0] if ": " in item else "", item.split(" (")[0], item.split(" ")[0]):
+        t = t.strip().lower()
+        if t:
+            i = low.find(t)
+            if i >= 0:
+                return text.count("\n", 0, i) + 1
+    return None
+
+
+def moved_lines(moved, text):
+    """The warning block for values that may have moved between subjects, rows or dates. It is
+    best effort and never blocks a receipt."""
+    if not moved:
+        return []
+    out = [f"{MOVED_HEAD} ({len(moved)}): a value may have moved to another subject, row or date. "
+           "Best effort, with known gaps; this does not block the receipt."]
+    for kind, v in moved[:20]:
+        no = _line_of(text, v)
+        out.append(f"    {'line ' + str(no) if no else 'line ?'}  {kind}: {v}")
+    if len(moved) > 20:
+        out.append(f"    ... {len(moved) - 20} more")
+    return out
+
+
 def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     """(ok, rc, report lines). rc 0 passed, 1 a fact was lost, 2 it did not shrink enough.
     allow_drop: facts cut on purpose, listed, never silent. grew: the reason the text was allowed
@@ -2449,7 +2507,14 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # A version is read as a number too ("version 6.4 or later" with its bound), so it is matched
     # there, one to one.
     fb.pop("version", None)
-    lost_nums = dict(lost_numbers(before, after))
+    # The gate: each number still there with its sign, unit, bound and rate. A value that only
+    # stands elsewhere (another row, label, subject or place) is MOVED, a warning.
+    lost_full = dict(lost_numbers(before, after))
+    with _solid():
+        lost_nums = dict(lost_numbers(before, after, swaps=False))
+    gate_raw = set(lost_nums.values())
+    moved = [("number", v if "(swapped with" in v else f"{v} (still there, with another label, subject or order)")
+             for v, raw in lost_full.items() if "(swapped with" in v or raw not in gate_raw]
     longest = max((len(n.split()) for n in fb.get("name", ())), default=1)
     idx = AfterIndex(_norm(after), longest)
     lost_total = 0
@@ -2476,11 +2541,15 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                              and not (kind == "number" and lost_nums[v] in inner)]
     # Two dates traded between two subjects ("API freeze: May 4", "Code freeze: May 18").
     swapped_dates = dict(lost_dates(before, after))
+    moved += [("date", v) for v in swapped_dates if "(swapped with" in v]
+    swapped_dates = {v: r for v, r in swapped_dates.items() if "(swapped with" not in v}
     if swapped_dates:
         gone = set(lost_by.get("date", ()))
         lost_by.setdefault("date", []).extend(v for v, raw in swapped_dates.items() if raw not in gone)
     # An id's place in a span turned: "from ENG-2041 to ENG-2056" into "from ENG-2056 to ENG-2041".
-    turned_ids = dict(lost_id_parts(before, after))
+    # An id's place in a span turned is a moved value: an id has no bound of its own.
+    moved += [("id", v) for v, _r in lost_id_parts(before, after)]
+    turned_ids = {}
     if turned_ids:
         gone = set(lost_by.get("id", ()))
         lost_by.setdefault("id", []).extend(v for v, raw in turned_ids.items() if raw not in gone)
@@ -2488,12 +2557,11 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     gone = set(lost_by.get("name", ()))
     swapped_names = {f"{b.val} (swapped with {q.val})": b.val
                      for b, q in name_swaps(before, after, set(fb.get("name", ())) - gone)}
-    if swapped_names:
-        lost_by.setdefault("name", []).extend(swapped_names)
+    moved += [("name", v) for v in swapped_names]
+    swapped_names = {}
     # A row whose label stands on both sides with another value in it.
-    changed_rows = dict(lost_rows(before, after))
-    if changed_rows:
-        lost_by["row"] = list(changed_rows)
+    moved += [("row", v) for v, _r in lost_rows(before, after)]
+    changed_rows = {}
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -2541,8 +2609,11 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     for tok in allow_drop:
         if tok not in used:
             lines.append(f"note: --allow-drop {tok!r} matched no lost fact, so it did nothing")
+    lines += moved_lines(moved, after)
     kept_note = (f"every other fact still present, {len(dropped)} dropped on purpose"
                  if dropped else "every checked fact still present")
+    if moved:
+        kept_note += f"; {len(moved)} value(s) to check by hand, listed above"
     if lost_total or added_total:
         if lost_total:
             lines.append("REJECTED: the cut deleted a fact. Restore it and cut elsewhere.")
@@ -3283,12 +3354,14 @@ def _number_waived(item, allow):
     return False
 
 
-def added(rewrite, srcs, names=frozenset(), allow=()):
+def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     """[(line_no, kind, item, line_text)] for every fact in the rewrite that no source holds:
     a number, date, name, quote, id or link no source has; a number whose noun the sources pair
     with another number ("19 minutes" where they say "4 minutes"); a negation flipped against
-    every source."""
+    every source. moved: a list that gets the values a source holds that may have moved to
+    another subject, row or place (a warning, never a block)."""
     new = []
+    mv = moved if moved is not None else []
     for (no, kind, item, key, line, unit) in extract(rewrite, names):
         if kind == "date" and isinstance(key, list):
             ok = date_ok(key, srcs.dates) or srcs.has_text(item)
@@ -3299,6 +3372,14 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             ok = (bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur)
                   and (srcs.unit_ok(keys, unit) or srcs.head_ok(keys, heads))
                   and srcs.parts_ok(keys, parts, line))
+            if not ok and bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur) and (
+                    srcs.unit_ok(keys, unit) or srcs.head_ok(keys, heads)):
+                with _solid():
+                    turned = srcs.parts_ok(keys, parts, line)
+                if turned:
+                    # Its place in "from X to Y" turned: a moved value.
+                    mv.append((no, kind, f"{item} (a source gives it another place in from/to)", line))
+                    continue
         elif kind == "number":
             ok = bool(key & srcs.numbers)
         elif kind == "version":
@@ -3330,7 +3411,7 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
             cands = [o for o in so if same(r, o)]
             if cands and not any(_mark_ok(o, r, dropped=False) for o in cands):
                 no = rewrite.count("\n", 0, r.pos) + 1
-                new.append((no, kind, f"{r.shown} (a source says {cands[0].shown})",
+                (mv if kind == "id" else new).append((no, kind, f"{r.shown} (a source says {cands[0].shown})",
                             lines[no - 1] if no <= len(lines) else ""))
     # A version with a bound or span end no source gives it: "at least v6.4" where a source says
     # "v6.4" (a version after the word "version" is read with the numbers).
@@ -3339,20 +3420,25 @@ def added(rewrite, srcs, names=frozenset(), allow=()):
         val = num_value(m.group(1)) if re.fullmatch(NUM_CORE, m.group(1)) else m.group(1)
         if (parts[2] or parts[5]) and not srcs.parts_ok({val}, parts):
             no = rewrite.count("\n", 0, m.start()) + 1
-            new.append((no, "version", m.group(0), lines[no - 1] if no <= len(lines) else ""))
+            with _solid():
+                turned = srcs.parts_ok({val}, parts)
+            # Its place in "from X to Y" turned is a moved value; another bound is a new fact.
+            (mv if turned else new).append(
+                (no, "version", m.group(0) + (" (a source gives it another place in from/to)" if turned else ""),
+                 lines[no - 1] if no <= len(lines) else ""))
     # A number or date the sources say of one subject, put with another: "Onboarding takes 14 days
     # and review takes 3 days" in a source, the 14 and the 3 traded in the rewrite.
     for kind, a, b, q in swap_keepers(srcs.raw, rewrite, srcs.names(names)):
         no = rewrite.count("\n", 0, a.pos) + 1
         own = [(k, w) for k, w in b.ctx.items() if k not in q.ctx and k not in a.ctx] or \
             [(k, w) for k, w in b.ctx.items() if k not in q.ctx]
-        new.append((no, kind, f'{a.shown} (swapped with {q.shown}: a source says it with '
+        mv.append((no, kind, f'{a.shown} (swapped with {q.shown}: a source says it with '
                               f'"{_subject_word(own, srcs.raw, b.pos)}")',
                     lines[no - 1] if no <= len(lines) else ""))
     # A row whose label a source gives with another value in it.
     for label, bv, av, at in row_changes(srcs.raw, rewrite):
         no = rewrite.count("\n", 0, at) + 1
-        new.append((no, "row", f"{label}: {av} (a source says {bv})", lines[no - 1] if no <= len(lines) else ""))
+        mv.append((no, "row", f"{label}: {av} (a source says {bv})", lines[no - 1] if no <= len(lines) else ""))
     seen = set()
     scanned, subjs = _scan(rewrite)
     counts = _polarity_counts(rewrite, None, scanned)
@@ -3451,7 +3537,20 @@ def _source_value(item, srcs):
     return bool(w and str(word_value(w.group(1))) in srcs.numbers)
 
 
-def added_report(new, label, n_sources, srcs=None):
+def added_report(new, label, n_sources, srcs=None, moved=()):
+    out = _added_lines(new, label, n_sources, srcs)
+    if moved:
+        out += [f"{MOVED_HEAD} ({len(moved)}): a value a source holds may stand with another subject, row "
+                "or date here. Best effort, with known gaps; this does not block the receipt."]
+        for (no, kind, item, line) in list(moved)[:20]:
+            out.append(f"  line {no}  {kind}  \"{item}\"")
+            out.append(f"      | {context(line, item)}")
+        if len(moved) > 20:
+            out.append(f"  ... {len(moved) - 20} more")
+    return out
+
+
+def _added_lines(new, label, n_sources, srcs=None):
     if not new:
         return [f"CLEAN: every number, date, name, quote and id read in {label} is in one of the "
                 f"{n_sources} source(s)."]

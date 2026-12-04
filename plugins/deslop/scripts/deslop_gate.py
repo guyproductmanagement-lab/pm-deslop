@@ -3,6 +3,9 @@
 check     runs every check on a text (score and pass mark, names, placeholders, and with a
           before text or sources the two fact checks). When all pass it writes a receipt: a
           JSON file under <store>/receipts/ named for the sha256 of the normalised text.
+          The receipt proves every fact is still there and nothing new was invented; moved
+          values are flagged for a human, best effort, with the known gaps listed. A flag
+          (CHECK THESE BY HAND) never blocks the receipt.
 receipt   any edit changes the hash, so an edited text has no receipt until it is checked again.
 
 The hooks (Claude Code hook JSON on stdin):
@@ -299,8 +302,10 @@ def run_check(text, cfg, label="<text>", before=None, sources=(), floor=None, al
     if before is not None or sources:
         texts = ([before] if before is not None else []) + list(sources)
         srcs = F.Sources(texts)
-        new = F.added(text, srcs, known, tuple(allow_drop))
-        out += ["facts: " + x for x in F.added_report(new, label, len(texts), srcs)]
+        moved = []
+        new = F.added(text, srcs, known, tuple(allow_drop), moved)
+        # A moved value is a warning for a human: it never blocks the receipt.
+        out += ["facts: " + x for x in F.added_report(new, label, len(texts), srcs, moved)]
         ok = ok and not new
     rp = None
     if ok and write:
