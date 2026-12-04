@@ -148,7 +148,7 @@ def at_start(prefix):
 # "Deployments", "Readiness". A capitalised word with one of them at a sentence start reads as
 # an ordinary word capitalised for its place. The stem before the ending must be 3 letters or
 # more, so short names ("Ness", "Myers") are not caught by it.
-_NOT_NAME_TAIL = re.compile(r"(?:ly|ing|ed)$|(?<=[a-z]{3})(?:ees|ers|ors|ists|isms|ments?|tions?|"
+_NOT_NAME_TAIL = re.compile(r"(?:ing|ed)$|(?<=[a-z]{3})(?:ees|ers|ors|ists|isms|ments?|tions?|"
                             r"sions?|ness|ities|ances|ences|ables|ful|less|ous|ships|izes|ises)$")
 
 
@@ -202,13 +202,31 @@ def is_common(word):
     return any(f in common for f in base_forms(word.lower()))
 
 
+# What is left of an adverb once -ly comes off: an adjective ending ("silent", "careful",
+# "surprising") or a frequent word ("quick", "happy"). "Ledgerly" leaves "ledger", which is
+# neither, so it stays a name, as product names ending in -ly often are.
+_ADJ_TAIL = re.compile(r"(?<=[a-z]{2})(?:ful|ous|ive|ent|ant|al|ic|ate|ible|able|less|ar|ing|ed|est|ish)$")
+
+
+def _adverb(w):
+    """w ends in -ly and reads as an adverb made from an ordinary word."""
+    if not w.endswith("ly") or len(w) < 5:
+        return False
+    stem = w[:-2]
+    forms = {stem, stem + "le", stem + "e"}
+    if stem.endswith("i"):
+        forms.add(stem[:-1] + "y")
+    return any(_ADJ_TAIL.search(f) or is_common(f) for f in forms)
+
+
 def plain_word(word, lowers=frozenset()):
     """A capitalised word that reads as an ordinary word, not a name, when it opens a sentence: a
-    frequent English word or an inflection of one, one ending in -ly, -ing or -ed, or one the same
-    text writes in lower case elsewhere ("Deploy it." next to "the deploy")."""
+    frequent English word or an inflection of one, one ending in -ing or -ed, an adverb made from
+    an ordinary word ("Quickly", "Surprisingly"), or one the same text writes in lower case
+    elsewhere ("Deploy it." next to "the deploy")."""
     w = strip_poss(word).lower()
     return (w in LEAD or w in WORD_NUMBERS or w in lowers or _NOT_NAME_TAIL.search(w) is not None
-            or is_common(w) or w in rule_words())
+            or is_common(w) or w in rule_words() or _adverb(w))
 
 
 LOWER_WORD = re.compile(r"(?<![A-Za-z])[a-z][a-z'’]+")

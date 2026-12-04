@@ -107,7 +107,7 @@ The fact checks compare tokens, not meaning. They see numbers with their currenc
 How the cut side decides a capitalised word is a name:
 
 - Inside a sentence, a capitalised word is a name ("we met Priya", "moved to Grafana")
-- At a sentence start, it is a name unless it reads as an ordinary word: a frequent English word or a form of one, or a word with an ordinary noun ending ("Attendees", "Deployments", "Readiness")
+- At a sentence start, it is a name unless it reads as an ordinary word: a frequent English word or a form of one, or a word with an ordinary noun ending ("Attendees", "Deployments", "Readiness"). A word ending in -ly counts as ordinary only when it is an adverb made from an ordinary word ("Quickly", "Surprisingly"), so a product name such as "Ledgerly" stays a name
 - In a Title Case line (a heading, a `Title:` line, or a first line with no full stop), every word is capitalised for its place, so a word there is a name only with evidence: it is in `known_names`, has a name's shape (`GitHub`, `AI`), or reads as a name somewhere outside the titles
 - A word the linter tells you to cut is never a lost name. A scene opener is cut as a whole clause, so "AI" in "In the age of AI," does not count
 - A name in your `known_names` always counts

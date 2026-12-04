@@ -220,6 +220,24 @@ class FactParity(unittest.TestCase):
                 ok, rows = lost(first + tail, tail.strip())
                 self.assertTrue(ok, rows)
 
+    def test_a_name_ending_in_ly_at_a_sentence_start_is_a_name(self):
+        """Ledgerly or Kelly opening a sentence is a name; an adverb made from an ordinary word
+        ("Quickly", "Surprisingly", "Happily", "Silently") is not."""
+        for before, after, name in (("Ledgerly 3.4.0 ships on March 31, 2027.", "3.4.0 ships on March 31, 2027.",
+                                     "Ledgerly"),
+                                    ("Kelly signed the order form. We ship on Friday.", "We ship on Friday.", "Kelly")):
+            with self.subTest(name=name):
+                ok, rows = lost(before, after)
+                self.assertFalse(ok, rows)
+                self.assertTrue(any(name in r for r in rows), rows)
+                self.assertIn(("name", name), new_facts(before, after))
+        tail = " The export runs nightly at 2 AM for every customer."
+        for first in ("Quickly, the plan changed.", "Surprisingly, it held.", "Happily the team agreed.",
+                      "Silently the job failed.", "Finally, it shipped.", "Notably, it is fast."):
+            with self.subTest(first=first):
+                ok, rows = lost(first + tail, tail.strip())
+                self.assertTrue(ok, rows)
+
     def test_words_the_linter_says_to_cut_are_not_lost_names(self):
         tail = " The export writes 12 files per run for the finance team."
         for first in ("Furthermore, the export is faster.", "Moreover, it is faster.", "Additionally, it is faster.",
