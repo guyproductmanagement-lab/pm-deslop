@@ -5,13 +5,13 @@ A change that flips one of them fails the suite. Kinds:
   W        a value moved between subjects, rows, dates or places in "from X to Y": both pass and
            both print it under "CHECK THESE BY HAND" (a warning, never a block)
   H        the same facts in other words: verify passes and check writes a receipt
-  gap      a change README "What it does" lists as not caught: both still pass
-  allow:T  a false alarm README lists: both refuse, and both pass with --allow-drop T ("|" joins
+  gap      a change docs/fact-checks.md lists as not caught: both still pass
+  allow:T  a false alarm docs/fact-checks.md lists: both refuse, and both pass with --allow-drop T ("|" joins
            several flags)
   src-L    check --source alone (no --before) refuses: the rewrite invents a fact
   src-W    check --source alone passes and prints a moved value under "CHECK THESE BY HAND"
   src-H    check --source alone passes
-When a fix turns a gap into a catch, change its kind here and in the README together.
+When a fix turns a gap into a catch, change its kind here and in docs/fact-checks.md together.
 """
 from __future__ import annotations
 

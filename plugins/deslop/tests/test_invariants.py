@@ -1,5 +1,5 @@
 """Three invariants of the fact checks, run over every text the tests hold: each before and after
-in test_regression.py, the examples, the READMEs, SKILL.md and the lint fixtures.
+in test_regression.py, the examples, the READMEs, docs/fact-checks.md, SKILL.md and the lint fixtures.
 
 1. Identity: a text checked against an identical copy of itself passes verify, the added-fact
    check (facts) and check, with --before and with --source.
@@ -37,7 +37,7 @@ def texts():
     for group, name, _kind, before, after in R.CASES:
         out[f"{group} {name} before"] = before
         out[f"{group} {name} after"] = after
-    files = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "skills" / "deslop" / "SKILL.md",
+    files = [ROOT / "README.md", ROOT / "docs" / "fact-checks.md", PLUGIN / "README.md", PLUGIN / "skills" / "deslop" / "SKILL.md",
              HERE / "README.md", HERE / "fixtures.txt", HERE / "human-prose.txt"]
     files += sorted((PLUGIN / "examples").glob("*.md"))
     for p in files:

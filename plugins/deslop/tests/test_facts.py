@@ -504,7 +504,7 @@ class FactParity(unittest.TestCase):
         self.assertFalse(any("number" in r for r in rows), rows)
 
     def test_known_false_alarms_clear_with_allow_drop(self):
-        """As the README says: a count reworded to lose its noun is reported as lost, and
+        """As docs/fact-checks.md says: a count reworded to lose its noun is reported as lost, and
         --allow-drop clears it; an ordinal word on the cut side and a swap with no words of its own
         are not checked. A noun its own clause still says ("all 40 of them" after "enterprise
         teams") and a minus said as a noun ("a 2% drop") are kept."""
@@ -527,7 +527,7 @@ class FactParity(unittest.TestCase):
         self.assertTrue(ok, rows)
 
     def test_a_sentence_cut_whole_takes_its_negation_unchecked(self):
-        """As the README says: a cut sentence with no hard fact in it is not checked, negated or
+        """As docs/fact-checks.md says: a cut sentence with no hard fact in it is not checked, negated or
         not. A negation is checked for a flip, not for a cut."""
         for before in ("The export was not fast. We shipped it.", "Nothing failed. We shipped it."):
             with self.subTest(before=before):

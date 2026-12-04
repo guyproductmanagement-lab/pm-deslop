@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """deslop: cut AI voice from text, check the facts a rewrite keeps and adds, and gate sends on a receipt.
-The receipt proves every fact is still there and nothing new was invented; moved values are
-flagged for a human, best effort, with the known gaps listed.
+A moved value is flagged for a human, never blocks; docs/fact-checks.md lists what the checks read.
 
   deslop.py [lint] FILE...              lint, print findings, exit 1 if any (no FILE or -: stdin)
   deslop.py fix FILE...                 apply the safe fixes in place, report what is left

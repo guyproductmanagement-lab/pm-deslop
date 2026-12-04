@@ -1,7 +1,4 @@
-"""Fact checks for a rewrite, in both directions.
-
-The receipt proves every fact is still there and nothing new was invented; moved values are
-flagged for a human, best effort, with the known gaps listed.
+"""Fact checks for a rewrite, in both directions. docs/fact-checks.md says what they read.
 
 verify(before, after)    every fact it reads in BEFORE is still in AFTER, and, when a floor is
                          set (off by default; "floor" in config.json), the prose shrank by it.
@@ -39,7 +36,7 @@ percentile, tier, date or id included, and a table row's first cell, digits and 
 matching runs with solid=True, which ignores where a value stands.
 
 This reads words, not meaning, so it does not prove a rewrite true. The known gaps are listed
-in the README ("What it does"). What none of this catches: a fact restated in other words, a
+in docs/fact-checks.md. What none of this catches: a fact restated in other words, a
 changed verb with no number or negation on it, and a claim that holds no number, name, date,
 id, link, path or quote. A negation
 is checked for a flip ("does not support" turned into "supports"); a sentence cut whole takes its

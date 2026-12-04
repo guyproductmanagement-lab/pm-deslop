@@ -12,7 +12,7 @@ The full guide is the [repo README](../../README.md): what it does, the pipeline
 | --- | --- |
 | `scripts/deslop.py` | The CLI. Every command starts here |
 | `scripts/deslop_lint.py` | The rule engine: masking, lint, fix, score |
-| `scripts/deslop_facts.py` | verify and the added-fact check. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed. |
+| `scripts/deslop_facts.py` | verify and the added-fact check ([docs/fact-checks.md](../../docs/fact-checks.md)) |
 | `scripts/deslop_names.py` | One thing, one name |
 | `scripts/deslop_gate.py` | check, receipts and the hook bodies |
 | `scripts/deslop_learn.py` | The learning loop |
