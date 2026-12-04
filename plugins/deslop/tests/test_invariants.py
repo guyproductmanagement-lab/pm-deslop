@@ -248,6 +248,16 @@ class Invariants(unittest.TestCase):
                     rs = cased(rows, how)
                     for old, new, c, i, j in swaps(head, rs):
                         b, a = render(head, old), render(head, new)
+                        if F._same_cell(old[i][c], old[j][c]):
+                            continue   # "No" and "Not included" traded: one value, nothing moved
+                        if (F._yes_no(old[i][c]) is None) != (F._yes_no(old[j][c]) is None) or \
+                                (F._yes_no(old[i][c]) not in (None, F._yes_no(old[j][c]))):
+                            # A "No" or "none" cell traded with a value says the row has not got
+                            # what it had: a flipped yes/no cell, which the gate refuses.
+                            with self.subTest(text=name, flipped=a):
+                                ok, _rc, lines = F.verify(b, a, floor=0)
+                                self.assertFalse(ok, lines)
+                            continue
                         with self.subTest(text=name, after=a):
                             warned(self, b, a)
                         if not re.search(r"[A-Za-z]", old[i][0] + old[j][0]):
