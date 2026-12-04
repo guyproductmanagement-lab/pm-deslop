@@ -36,7 +36,7 @@ traded between two subjects (see _swaps), an order turned ("from 31% to 38%" as 
 31%"), an id's end of a span turned, a value under another label, and a row whose label now
 holds another value. A subject is the words and facts of a clause, a quarter, year, version,
 percentile, tier, date or id included, and a table row's first cell, digits and all. The gate
-matching runs under _solid(), which ignores where a value stands.
+matching runs with solid=True, which ignores where a value stands.
 
 This reads words, not meaning, so it does not prove a rewrite true. The known gaps are listed
 in the README ("What it does"). What none of this catches: a fact restated in other words, a
@@ -72,17 +72,18 @@ URL = re.compile(r"https?://[^\s)\]\"'<>`]+")
 QUOTE = re.compile('"([^"\\n]{2,}?)"|\u201c([^\u201d\\n]{2,}?)\u201d')
 TICKET = re.compile(r"\b[A-Z]{2,5}-[0-9]{1,6}\b")
 def _once(fn):
-    """fn read once per text: a check reads the same before, after and source texts several
-    times. Only for functions whose callers never change what they get back."""
+    """fn read once per text (and arguments): a check reads the same before, after and source
+    texts several times. The one cache of this module; each function keeps its last six texts.
+    Only for functions whose callers never change what they get back."""
     cache = {}
 
-    def wrapped(text):
-        got = cache.get(text)
+    def wrapped(*args):
+        got = cache.get(args)
         if got is None:
-            got = fn(text)
+            got = fn(*args)
             if len(cache) >= 6:
                 cache.clear()
-            cache[text] = got
+            cache[args] = got
         return got
     wrapped.__doc__ = fn.__doc__
     wrapped.__name__ = fn.__name__
@@ -247,25 +248,21 @@ def base_forms(w):
     return out
 
 
-_RULE_WORDS = []
-
-
+@_once
 def rule_words():
     """Every word in a term of the default rules ("prior", "utilize", "delve"). deslop's own
     rules name them as English words to cut or swap, so they are never names: a fix that swaps
     "Prior to" for "Before" has not dropped a name."""
-    if not _RULE_WORDS:
-        words_ = set()
-        try:
-            import json  # noqa: PLC0415
-            data = json.loads((HERE.parent / "rules" / "default.json").read_text(encoding="utf-8"))
-            for r in data.get("rules", []):
-                for t in (r.get("terms") or {}):
-                    words_.update(w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", t))
-        except (OSError, ValueError):
-            pass
-        _RULE_WORDS.append(frozenset(words_))
-    return _RULE_WORDS[0]
+    words_ = set()
+    try:
+        import json  # noqa: PLC0415
+        data = json.loads((HERE.parent / "rules" / "default.json").read_text(encoding="utf-8"))
+        for r in data.get("rules", []):
+            for t in (r.get("terms") or {}):
+                words_.update(w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'-]*", t))
+    except (OSError, ValueError):
+        pass
+    return frozenset(words_)
 
 
 def is_common(word):
@@ -341,14 +338,6 @@ LOWER_WORD = re.compile(r"(?<![A-Za-z])[a-z][a-z'’]+")
 
 def lower_words(text):
     return {strip_poss(w) for w in LOWER_WORD.findall(text)}
-
-
-def not_a_name(start_prefix, num_prefix, word, names=frozenset()):
-    """A capitalised word that is no evidence of a name: it opens a sentence or bullet and is not
-    a known name, or it is a number's unit or follows one."""
-    if after_number(num_prefix, word):
-        return True
-    return at_start(start_prefix) and re.sub(r"['\u2019]s$", "", word).lower() not in names
 
 
 _TITLE_LABEL = re.compile(r"(?i)^\s*(?:#{1,6}\s+|(?:title|subject|headline|heading)\s*:\s*)")
@@ -845,15 +834,11 @@ def _subject_toks(s, row=False):
 _LINE_LABEL = re.compile(r"[ \t]*(?:[-*+][ \t]+)?([A-Za-z][A-Za-z'’ \t-]*):[ \t]")
 
 
-_HEAD_MAP = [None, {}]     # (the text, {row line start: its table's header line}), built once per text
-
-
+@_once
 def _header_map(text):
     """{line start: header line} for every table row of text: the line above the "| --- |" rule
     of the table the row sits in, read once for the whole text. A row more than 200 lines below
     its rule, or in a table with no header line, maps to ""."""
-    if _HEAD_MAP[0] is text:
-        return _HEAD_MAP[1]
     out = {}
     if "|" in text:
         lines = text.split("\n")
@@ -868,7 +853,6 @@ def _header_map(text):
                 prev = lines[r - 1] if r > 0 else ""
                 hdr = prev if r > 0 and prev.lstrip().startswith("|") else ""
             pos += len(line) + 1
-    _HEAD_MAP[0], _HEAD_MAP[1] = text, out
     return out
 
 
@@ -1207,22 +1191,11 @@ def _sign_ok(b, a):
 
 # The gate reads only what is solid: each fact of the original still there, and none that no
 # source holds. Where a value stands (its row, label, subject or place in "from X to Y") is read
-# for a warning only: see MOVED in verify and added.
-_SOLID = [False]
-
-
-class _solid:
-    def __enter__(self):
-        _SOLID[0] = True
-
-    def __exit__(self, *_a):
-        _SOLID[0] = False
-
-
-def _role_ok(b, a):
+# for a warning only: see MOVED in verify and added. The gate passes solid=True.
+def _role_ok(b, a, solid=False):
     """b's place in "from X to Y" is kept by a's: the same, or one of them not stated. For the
-    gate any place keeps it: a turned order is a moved value, a warning."""
-    if _SOLID[0]:
+    gate (solid) any place keeps it: a turned order is a moved value, a warning."""
+    if solid:
         return True
     return not (b.role and a.role and b.role != a.role)
 
@@ -1464,9 +1437,6 @@ def _row_label(text, start):
     return cells[1] if len(cells) >= 3 else ""
 
 
-_NUM_CACHE = {}
-
-
 def _num_copy(n):
     c = object.__new__(Num)
     for k in Num.__slots__:
@@ -1479,14 +1449,7 @@ def number_occurrences(text, after=False):
     """[Num] for each number fact of text, read once per text: one check reads the same text up
     to six times (lost and moved values, swaps). Each call gets its own copies, since callers
     add to a value's subject words."""
-    key = (text, bool(after))
-    got = _NUM_CACHE.get(key)
-    if got is None:
-        got = _number_occurrences(text, after)
-        if len(_NUM_CACHE) >= 4:
-            _NUM_CACHE.clear()
-        _NUM_CACHE[key] = got
-    return [_num_copy(n) for n in got]
+    return [_num_copy(n) for n in _number_occurrences_once(text, bool(after))]
 
 
 def _number_occurrences(text, after=False):
@@ -1677,6 +1640,9 @@ def _number_occurrences(text, after=False):
             n.ctx = {k: w for k, w in n.ctx.items() if k not in drop}
     _long_sentence_ctx(text, out)
     return out
+
+
+_number_occurrences_once = _once(_number_occurrences)
 
 
 _SENT_MAX = 400
@@ -2020,7 +1986,7 @@ def _is_year(n):
     return (_YEAR.fullmatch(n.bare or "") is not None and not (n.cur or n.pct or n.unit or n.ord or n.sign))
 
 
-def _num_match(b, a, value=True, parts=True, noun=True):
+def _num_match(b, a, value=True, parts=True, noun=True, solid=False):
     """Can the after number a keep the before fact b? The same value, currency, percent, ordinal,
     sign, direction, bound, rate and order; the same unit when b has one; else the same thing
     counted (see the section note). A year keeps a year whatever words follow it ("in Q2 2026"
@@ -2030,12 +1996,12 @@ def _num_match(b, a, value=True, parts=True, noun=True):
         return False
     if (a.cur, a.pct, a.ord) != (b.cur, b.pct, b.ord) or not _rate_ok(b, a):
         return False
-    if parts and (not _sign_ok(b, a) or not _cmp_ok(b, a) or not _role_ok(b, a)):
+    if parts and (not _sign_ok(b, a) or not _cmp_ok(b, a) or not _role_ok(b, a, solid)):
         return False
     if b.unit:
         # "3 days, down from 9": the 9 counts the days it does not repeat.
         return a.unit == b.unit or (a.soft and not a.unit and a.words == b.words)
-    if _SOLID[0] and not b.words:
+    if solid and not b.words:
         # The gate: a value read with a label or no noun is kept by the same value anywhere. Its
         # label says where it stands, which the warnings check.
         return True
@@ -2160,7 +2126,7 @@ def _swaps(bocc, cands, same, comparable):
     return out
 
 
-def _max_match(bcls, acls):
+def _max_match(bcls, acls, solid=False):
     """How many of each before class [rep, count] the after classes keep, one to one: a max flow
     from the before classes to the after classes they can match. Equal numbers form one class, so
     the graph stays small even on a long table. The flow starts from each class kept as it was
@@ -2176,7 +2142,7 @@ def _max_match(bcls, acls):
         by_key.setdefault(arep.key(), []).append(j)
     for i, (rep, _n) in enumerate(bcls):
         for j in by_key.get(rep.key(), ()):
-            if left[i] and right[j] and _num_match(rep, acls[j][0]):
+            if left[i] and right[j] and _num_match(rep, acls[j][0], solid=solid):
                 f = min(left[i], right[j])
                 left[i] -= f
                 right[j] -= f
@@ -2185,7 +2151,7 @@ def _max_match(bcls, acls):
 
     def matches(i):
         if i not in nbrs:
-            nbrs[i] = [j for j, (arep, _m) in enumerate(acls) if _num_match(bcls[i][0], arep)]
+            nbrs[i] = [j for j, (arep, _m) in enumerate(acls) if _num_match(bcls[i][0], arep, solid=solid)]
         return nbrs[i]
 
     while True:
@@ -2289,7 +2255,7 @@ def _swap_pair(b, q):
     return True
 
 
-def lost_numbers(before, after, swaps=True):
+def lost_numbers(before, after, swaps=True, solid=False):
     """[(shown, bare)] for each number fact of BEFORE that no number of AFTER keeps, matched one to
     one, and for each one swapped with another between two subjects. A fact said n times that
     AFTER keeps fewer times is shown with how many went."""
@@ -2307,11 +2273,11 @@ def lost_numbers(before, after, swaps=True):
     out, lost = [], set()
     for val, bcls in by_val.items():
         acls = list(aclasses.get(val, {}).values())
-        kept = _max_match(bcls, acls) if acls else [0] * len(bcls)
+        kept = _max_match(bcls, acls, solid) if acls else [0] * len(bcls)
         if len(bcls) == 1 and kept[0] < bcls[0][1] and _bare(bcls[0][0]):
             # "from 22% to 35%" written "22% to 35% of teams": a value with no noun or label that
             # gains one is kept, when it is the only copy of that value in play on both sides.
-            spare = [a for a, m in acls for _i in range(m) if not a.label and _num_match(bcls[0][0], a, noun=False)]
+            spare = [a for a, m in acls for _i in range(m) if not a.label and _num_match(bcls[0][0], a, noun=False, solid=solid)]
             if len(spare) == sum(m for _a, m in acls) and len(spare) >= bcls[0][1]:
                 kept = [bcls[0][1]]
         if _YEAR.fullmatch(val) and acls:
@@ -2545,17 +2511,6 @@ def _is_negator(w):
     return w in NEGATORS or w.endswith("n't")
 
 
-def polarity(text):
-    """[(line_no, stem, word, negated)] for each content word; see _scan."""
-    return _scan(text)[0]
-
-
-def subject_negations(text):
-    """[(line_no, key, phrase, {stem})]: each clause a subject negator ("nothing", "nobody",
-    "none", "no one") opens, with the stems of the words after it; see _scan."""
-    return _scan(text)[1]
-
-
 _BOUND_MORE = {"more", "less", "fewer", "greater", "longer", "later", "earlier"}
 # After "no", words that are no noun ("no longer", "no one", "no more") and verbs that end a
 # noun run ("no customer data left the EU").
@@ -2664,7 +2619,7 @@ def _lead_verb(w):
 def _polarity_counts(text, words=None, scanned=None):
     """{stem: [negated, stated]}; words, when given, gets each stem's first spelling."""
     counts = {}
-    for _no, stem, w, neg in (scanned if scanned is not None else polarity(text)):
+    for _no, stem, w, neg in (scanned if scanned is not None else _scan(text)[0]):
         c = counts.setdefault(stem, [0, 0])
         c[0 if neg else 1] += 1
         if words is not None and stem not in words:
@@ -3047,26 +3002,26 @@ def _neg_claims(text):
             # Two subjects with one verb and object ("Free does not include SSO", "Team does not
             # include SSO"): each claim is named with its subject too.
             key = _row_key(subj + " " + key)
-        _CLAIM_NEED.setdefault(key, set()).update(full)
-        _CLAIM_SUBJ[(key, seg)] = set(own)
-        out.append((no, full, True, key, seg))
+        out.append((no, full, True, key, seg, set(own)))
     return out
 
 
-# The words of each negated claim by its key: --allow-drop with the claim as printed, or with
-# one of its words, waives it.
-_CLAIM_NEED = {}
-_CLAIM_SUBJ = {}
-
-
-def _claim_flips(before, after):
+def _claim_flips(before, after, need=None):
     """[(key, line_no in after, message, kind)] for each yes/no answer one text gives that the
     other says the other way: every clause of the other text that holds the claim's words (one
-    of them its own) says it turned, and none says it as the claim does."""
+    of them its own) says it turned, and none says it as the claim does. need, a dict, gets the
+    words of each negated claim of the two texts by its key: the claims negation_waived and
+    _neg_token read, from this pair alone."""
     if before == after:
         return []
     cb, ca = _pol_claims(before), _pol_claims(after)
     nb, na = _neg_claims(before), _neg_claims(after)
+    subjects = {}
+    for no, full, neg, key, seg, own in nb + na:
+        if need is not None:
+            need.setdefault(key, set()).update(full)
+        subjects[(key, seg)] = own
+    nb, na = [c[:5] for c in nb], [c[:5] for c in na]
     if not (cb or ca or nb or na):
         return []
     out, seen = [], set()
@@ -3083,7 +3038,7 @@ def _claim_flips(before, after):
             pool = min((by_word.get(w, ()) for w in need), key=len) if need else range(len(segs))
             # A negated claim is found by its own subject ("Imports do not" by "imports"), not by a
             # word it took from the clause before.
-            subj = _CLAIM_SUBJ.get((key, shown), need)
+            subj = subjects.get((key, shown), need)
             hits = [segs[i] for i in pool if need <= segs[i][1] and subj & segs[i][0]]
             # "only Pro includes SSO" says yes of Pro and no of every other plan.
             said_neg = [s[2] if not s[5] else (s[2] if need <= s[0] else not s[2]) for s in hits]
@@ -3156,22 +3111,10 @@ def _cell_flips(before, after):
     return out
 
 
-_POL_CACHE = {}
-
-
+@_once
 def _clause_pol(text):
     """[(line_no, {stem: negated}, {stem: word})] for each clause of text, as _scan reads it.
     Read once per text; callers only read it."""
-    got = _POL_CACHE.get(text)
-    if got is None:
-        got = _clause_pol_read(text)
-        if len(_POL_CACHE) >= 4:
-            _POL_CACHE.clear()
-        _POL_CACHE[text] = got
-    return got
-
-
-def _clause_pol_read(text):
     out = []
     for no, line in enumerate(text.splitlines(), 1):
         for clause in _CLAUSE.split(line):
@@ -3254,13 +3197,13 @@ def _no_longer_ok(before, after):
     return nl & fixed
 
 
-def negation_flips(before, after, kinds=False):
+def negation_flips(before, after, kinds=False, need=None):
     if before == after:
         return []
-    return _negation_flips(before, after, kinds)
+    return _negation_flips(before, after, kinds, {} if need is None else need)
 
 
-def _negation_flips(before, after, kinds=False):
+def _negation_flips(before, after, kinds=False, need=None):
     """[(stem, "not support -> support (...)"), ...]: a word negated in BEFORE that AFTER states
     instead, or the other way round. A word cut altogether is not a flip; the other facts catch
     that. kinds: each tuple also says "dropped" or "added"."""
@@ -3283,8 +3226,9 @@ def _negation_flips(before, after, kinds=False):
     # A word flip that negated claims turned explain is reported claim by claim, by verb and
     # object: "does not support SSO" and "does not support SCIM" turned are two flips, each with
     # its own flag, not one "support".
-    claims = _claim_flips(raw_b, raw_a)
-    covered = set().union(*(_CLAIM_NEED[c[0]] for c in claims if c[0] in _CLAIM_NEED)) if claims else set()
+    need = {} if need is None else need
+    claims = _claim_flips(raw_b, raw_a, need)
+    covered = set().union(*(need[c[0]] for c in claims if c[0] in need)) if claims else set()
     out = [x for x in out if x[0] not in covered]
     # A negation traded between two clauses keeps every count: read each clause by its subject.
     flagged = {x[0] for x in out}
@@ -3294,7 +3238,7 @@ def _negation_flips(before, after, kinds=False):
             flagged.add(stem)
     # A yes/no answer (a cell, a question's "No") the other text says the other way.
     for stem, _no, msg, kind in claims:
-        if stem not in flagged and not _CLAIM_NEED.get(stem, set()) & flagged:
+        if stem not in flagged and not need.get(stem, set()) & flagged:
             out.append((stem, msg, kind))
             flagged.add(stem)
     for stem, _no, msg, kind in _negation_trades(before, after):
@@ -3329,14 +3273,15 @@ def _stems_of(text):
     return " ".join(_stem(w) for w in _row_key(re.sub(r"^\s*not\s+", "", text, flags=re.I)).split())
 
 
-def negation_waived(stem, allow):
+def negation_waived(stem, allow, need=()):
     """The --allow-drop token that waives a negation on this stem: the word in any form
-    ("support", "supported", "not support"), or the whole report line."""
+    ("support", "supported", "not support"), or the whole report line. need: the negated claims
+    of the pair checked (see _claim_flips); a claim's key is waived only by its own flag."""
     for tok in allow:
         t = re.sub(r"^not\s+", "", tok.strip().lower())
         if t == stem or (t and " " not in t and _stem(t) == stem):
             return tok
-        if stem in _CLAIM_NEED and _stems_of(tok) and _stems_of(tok) == _stems_of(stem):
+        if stem in need and _stems_of(tok) and _stems_of(tok) == _stems_of(stem):
             # A negated claim is cleared by the flag its refusal printed, its verb and object
             # ("support sso"), and by nothing else: not the bare verb, which would clear every
             # claim of that verb, nor a word of its subject or of another claim.
@@ -3344,18 +3289,18 @@ def negation_waived(stem, allow):
     return None
 
 
-def _neg_token(stem, msg):
+def _neg_token(stem, msg, need=()):
     """The shortest --allow-drop token that waives a negation reported as msg: a word of the
     report that negation_waived reads as its stem ("apply" for "not apply -> applies"), else the
     stem itself. A negated claim's token is its verb and object ("support sso"), so each claim
     turned prints a flag of its own."""
-    if stem in _CLAIM_NEED and " " in stem:
+    if stem in need and " " in stem:
         return stem
     for w in _NEG_WORD.findall(msg):
         for c in (w.lower(), re.sub(r"[^a-z]", "", w.lower())):
-            if c and c != "not" and negation_waived(stem, (c,)):
+            if c and c != "not" and negation_waived(stem, (c,), need):
                 return c
-    return stem if negation_waived(stem, (stem,)) else msg
+    return stem if negation_waived(stem, (stem,), need) else msg
 
 
 def _flag(tok):
@@ -3480,15 +3425,15 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # The gate: each number still there with its sign, unit, bound and rate. A value that only
     # stands elsewhere (another row, label, subject or place) is MOVED, a warning.
     lost_full = dict(lost_numbers(before, after))
-    with _solid():
-        lost_nums = dict(lost_numbers(before, after, swaps=False))
+    lost_nums = dict(lost_numbers(before, after, swaps=False, solid=True))
     gate_raw = set(lost_nums.values())
     moved = [("number", v if "(swapped with" in v else f"{v} (still there, with another label, subject or order)")
              for v, raw in lost_full.items() if "(swapped with" in v or raw not in gate_raw]
     longest = max((len(n.split()) for n in fb.get("name", ())), default=1)
     idx = AfterIndex(_norm(after), longest)
     lost_total = 0
-    found = negation_flips(before, after, kinds=True)
+    need = {}
+    found = negation_flips(before, after, kinds=True, need=need)
     flips = {msg: stem for stem, msg, _k in found}
     added_neg = {msg for _s, msg, k in found if k == "added"}
     if flips:
@@ -3519,20 +3464,13 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
     # An id's place in a span turned: "from ENG-2041 to ENG-2056" into "from ENG-2056 to ENG-2041".
     # An id's place in a span turned is a moved value: an id has no bound of its own.
     moved += [("id", v) for v, _r in lost_id_parts(before, after)]
-    turned_ids = {}
-    if turned_ids:
-        gone = set(lost_by.get("id", ()))
-        lost_by.setdefault("id", []).extend(v for v, raw in turned_ids.items() if raw not in gone)
     # Two names traded between two subjects ("Priya owns billing and Marco owns search").
     gone = set(lost_by.get("name", ()))
-    swapped_names = {f"{b.val} (swapped with {q.val})": b.val
-                     for b, q in name_swaps(before, after, set(fb.get("name", ())) - gone)}
-    moved += [("name", v) for v in swapped_names]
-    swapped_names = {}
+    moved += [("name", f"{b.val} (swapped with {q.val})")
+              for b, q in name_swaps(before, after, set(fb.get("name", ())) - gone)]
     # A row whose label stands on both sides with another value in it.
     moved += [("row", f"{label}: {bv} (now {av})", after.count(chr(10), 0, at) + 1)
               for label, bv, av, at in row_changes(before, after)]
-    changed_rows = {}
     # A negation the rewrite added is no deletion: it is reported as ADDED, the rest as LOST.
     if "negation" in lost_by:
         neg = lost_by.pop("negation")
@@ -3543,20 +3481,12 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
         lost = lost_by[kind]
         kept = []
         for v in lost:
-            tok = negation_waived(flips[v], allow_drop) if kind.startswith("negation") else None
+            tok = negation_waived(flips[v], allow_drop, need) if kind.startswith("negation") else None
             tok = tok or _allowed(v, allow_drop)
             if tok is None and kind == "number":
                 tok = _allowed(lost_nums[v], allow_drop)
             if tok is None and kind == "date" and v in swapped_dates:
                 tok = _allowed(swapped_dates[v], allow_drop)
-            if tok is None and kind == "id" and v in turned_ids:
-                tok = _allowed(turned_ids[v], allow_drop)
-            if tok is None and kind == "name" and v in swapped_names:
-                tok = _allowed(swapped_names[v], allow_drop)
-            if tok is None and kind == "row":
-                # "--allow-drop 'May 4, 2026'" clears a row whose value holds that date.
-                tok = _allowed(changed_rows[v], allow_drop) or next(
-                    (t for t in allow_drop if _norm(t).strip() and _norm(t).strip() in _norm(changed_rows[v])), None)
             if tok is None:
                 kept.append(v)
             else:
@@ -3564,7 +3494,7 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                 dropped.append((kind.rstrip("+"), v))
         if kept:
             # The token that waives each, as --allow-drop takes it: a negation by its word.
-            ways += [_neg_token(flips[v], v) if kind.startswith("negation") else v
+            ways += [_neg_token(flips[v], v, need) if kind.startswith("negation") else v
                      for v in kept if kind != "name"]
             if kind == "negation+":
                 added_total += len(kept)
@@ -3573,7 +3503,7 @@ def verify(before, after, floor=0.0, allow_drop=(), grew="", known=frozenset()):
                 lost_total += len(kept)
                 lines.append(f"LOST {kind} ({len(kept)}):")
             if kind == "name":
-                lost_names = [v for v in kept if v not in swapped_names]
+                lost_names = list(kept)
             lines += [f"    {v}" for v in kept[:12]]
             if len(kept) > 12:
                 lines.append(f"    ... {len(kept) - 12} more")
@@ -3917,12 +3847,6 @@ def _short_value_changed(bv, av):
     return not ({_stem(w) for w in bw} & {_stem(w) for w in aw})
 
 
-def lost_rows(before, after):
-    """[(shown, raw)] for verify: "Audit Logs: Q3 2027 (now Q4 2027)", with the before value as
-    the raw token --allow-drop also takes."""
-    return [(f"{label}: {bv} (now {av})", bv) for label, bv, av, _at in row_changes(before, after)]
-
-
 # --------------------------------------------------------------------------- added: no fact may arrive
 
 def fold(t):
@@ -4106,7 +4030,7 @@ class Sources:
             self._text_cache[s] = hit
         return hit
 
-    def parts_ok(self, keys, parts, line=""):
+    def parts_ok(self, keys, parts, line="", solid=False):
         """A number with a sign, a bound or a rate is backed only by a source number that says
         the same: "-2%" by "-2%" or "down 2%", "at least 5" by "at least 5" or "5 or more",
         "$49 per year" by "$49 per year". A source number with no rate says nothing either way,
@@ -4126,7 +4050,7 @@ class Sources:
                 ctx = self._line_ctx[line] = {k for k in map(ctx_key, _CTX_TOK.findall(line)) if k}
             return any(_rate_forms_ok(fo, ctx, fr, ctx) for fo in _rate_forms(o.rate)
                        for fr in _rate_forms(r.rate))
-        return any(_sign_ok(o, r) and _role_ok(o, r)
+        return any(_sign_ok(o, r) and _role_ok(o, r, solid)
                    and (not r.cmp or r.weak or r.cmp == "approx" or o.cmp == r.cmp)
                    and (not r.rate or not o.rate or _rates_agree(o.rate, r.rate) or in_words(o))
                    for o in occ)
@@ -4429,14 +4353,16 @@ def _number_waived(item, allow):
     return False
 
 
-# The --allow-drop token for each negation the last added() call reported, by its report text.
-_NEG_TOKENS = {}
+class _NegItem(str):
+    """A reported negation's text, carrying the --allow-drop token that waives it."""
+    token = None
 
 
-def _neg_new(new, no, msg, line, stem):
-    """Report a negation and keep the token that waives it, for the report's way out."""
-    new.append((no, "negation", msg, line))
-    _NEG_TOKENS[msg] = _neg_token(stem, msg)
+def _neg_new(new, no, msg, line, stem, need=()):
+    """Report a negation with the token that waives it, for the report's way out."""
+    item = _NegItem(msg)
+    item.token = _neg_token(stem, msg, need)
+    new.append((no, "negation", item, line))
 
 
 def _joined_name(item, raw):
@@ -4457,7 +4383,6 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     every source. moved: a list that gets the values a source holds that may have moved to
     another subject, row or place (a warning, never a block)."""
     new = []
-    _NEG_TOKENS.clear()
     mv = moved if moved is not None else []
     rewrite = year_forms(rewrite)
     if rewrite == srcs.raw:
@@ -4474,8 +4399,7 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
                   and srcs.parts_ok(keys, parts, line))
             if not ok and bool(keys & srcs.numbers) and srcs.currency_ok(keys, cur) and (
                     srcs.unit_ok(keys, unit) or srcs.head_ok(keys, heads)):
-                with _solid():
-                    turned = srcs.parts_ok(keys, parts, line)
+                turned = srcs.parts_ok(keys, parts, line, solid=True)
                 if turned:
                     # Its place in "from X to Y" turned: a moved value.
                     mv.append((no, kind, f"{item} (a source gives it another place in from/to)", line))
@@ -4529,8 +4453,7 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
         val = num_value(m.group(1)) if re.fullmatch(NUM_CORE, m.group(1)) else m.group(1)
         if (parts[2] or parts[5]) and not srcs.parts_ok({val}, parts):
             no = rewrite.count("\n", 0, m.start()) + 1
-            with _solid():
-                turned = srcs.parts_ok({val}, parts)
+            turned = srcs.parts_ok({val}, parts, solid=True)
             # Its place in "from X to Y" turned is a moved value; another bound is a new fact.
             (mv if turned else new).append(
                 (no, "version", m.group(0) + (" (a source gives it another place in from/to)" if turned else ""),
@@ -4550,71 +4473,74 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
         mv.append((no, "row", f"{label}: {av} (a source says {bv})", lines[no - 1] if no <= len(lines) else ""))
     seen = set()
     raw_rewrite, rewrite = rewrite, _pol_text(rewrite)
+    # The negated claims of this pair, by key: what negation_waived and _neg_token read.
+    need = {}
+    claim_flips = _claim_flips(srcs.raw, raw_rewrite, need)
     fixed = _no_longer_ok(srcs.raw, rewrite)
     scanned, subjs = _scan(rewrite)
     counts = _polarity_counts(rewrite, None, scanned)
     # A yes/no cell a source gives a row, turned around in the same row here.
     for stem, at, msg, _kind in _cell_flips(srcs.raw, raw_rewrite):
-        if not negation_waived(stem, allow):
+        if not negation_waived(stem, allow, need):
             no = raw_rewrite.count("\n", 0, at) + 1
-            _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem)
+            _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem, need)
             seen.add(stem)
     # A yes/no answer a source gives that the rewrite says the other way, or back.
     neg_claims, answered = [], set()
-    for stem, no, msg, _kind in _claim_flips(srcs.raw, raw_rewrite):
-        if stem in _CLAIM_NEED:
+    for stem, no, msg, _kind in claim_flips:
+        if stem in need:
             neg_claims.append((stem, no, msg))
             continue
         # A yes/no answer turned: the negated sentence that turned it is that same flip, waived
         # or not, and is not reported again.
         answered.add(stem)
-        if stem not in seen and not negation_waived(stem, allow):
-            _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
+        if stem not in seen and not negation_waived(stem, allow, need):
+            _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem, need)
             seen.add(stem)
     # A word whose flip turned negated claims explain is reported claim by claim, at the end.
-    covered = set().union(*(_CLAIM_NEED[s] for s, _no, _m in neg_claims)) if neg_claims else set()
+    covered = set().union(*(need[s] for s, _no, _m in neg_claims)) if neg_claims else set()
     # A negation the sources say of one subject, moved to another (see _negation_trades).
     for stem, no, msg, _kind in _negation_trades(srcs.pol_raw, rewrite):
-        if stem not in covered and not negation_waived(stem, allow):
-            _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem)
+        if stem not in covered and not negation_waived(stem, allow, need):
+            _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem, need)
             seen.add(stem)
     rneg = _negated_stems(counts, subjs)
     # A subject negation in the rewrite that no source holds: no source negates any of its words,
     # and a source states one.
     for no, word, phrase, stems in subjs:
-        if negation_waived(_subject_key(word), allow):
+        if negation_waived(_subject_key(word), allow, need):
             continue
         if not stems & srcs.negated and any(srcs.polarity.get(s, (0, 0))[1] for s in stems):
-            _neg_new(new, no, f"{phrase} (no source negates it)", lines[no - 1], _subject_key(word))
+            _neg_new(new, no, f"{phrase} (no source negates it)", lines[no - 1], _subject_key(word), need)
     # A source's subject negation the rewrite states as true: the rewrite states one of its words
     # that no source states, and negates none of them.
     for _sno, sword, phrase, stems in srcs.subject_neg:
-        if stems & rneg or negation_waived(_subject_key(sword), allow):
+        if stems & rneg or negation_waived(_subject_key(sword), allow, need):
             continue
         for (no, stem, w, neg) in scanned:
             if (not neg and stem in stems and stem not in seen and not srcs.polarity.get(stem, (0, 0))[1]
-                    and not negation_waived(stem, allow)):
-                _neg_new(new, no, f'{w} (a source negates it: "{phrase}")', lines[no - 1], _subject_key(sword))
+                    and not negation_waived(stem, allow, need)):
+                _neg_new(new, no, f'{w} (a source negates it: "{phrase}")', lines[no - 1], _subject_key(sword), need)
                 seen |= stems       # one flag per negated claim, not one per word of it
                 break
     rscope = _neg_scope(rewrite)
     for (no, stem, w, neg) in scanned:
         sn, sp = srcs.polarity.get(stem, [0, 0])
-        if stem in seen or stem in covered or negation_waived(stem, allow) or \
+        if stem in seen or stem in covered or negation_waived(stem, allow, need) or \
                 (stem in rscope if not neg else stem in srcs.neg_scope):
             continue
         if not neg and sn and not sp:
-            _neg_new(new, no, f"{w} (every source negates it)", lines[no - 1], stem)
+            _neg_new(new, no, f"{w} (every source negates it)", lines[no - 1], stem, need)
             seen.add(stem)
         elif neg and sp and not sn and stem not in fixed:
-            _neg_new(new, no, f"not {w} (no source negates it)", lines[no - 1], stem)
+            _neg_new(new, no, f"not {w} (no source negates it)", lines[no - 1], stem, need)
             seen.add(stem)
     # A negated claim turned, which no word count shows ("iOS does not" traded to Android, or
     # "It does not cover macOS" merged into "covers Windows and macOS"): one flag per claim, and
     # none where a word of it is flagged above already.
     for stem, no, msg in neg_claims:
-        if not _CLAIM_NEED[stem] & (seen | answered) and not negation_waived(stem, allow):
-            _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
+        if not need[stem] & (seen | answered) and not negation_waived(stem, allow, need):
+            _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem, need)
             seen.add(stem)
     if allow:
         # Every report has a way out: the token as printed, passed to --allow-drop, clears it.
@@ -4722,7 +4648,7 @@ def _added_lines(new, label, n_sources, srcs=None):
     # holds with other words is told apart from one no source holds, which wants a source.
     nums = [item for (_n, kind, item, _l, _m) in rows if kind in ("number", "percent")
             and "(swapped with" not in item and srcs is not None and _source_value(item, srcs)]
-    negs = [_NEG_TOKENS.get(item, item) for (_n, kind, item, _l, _m) in rows if kind == "negation"]
+    negs = [getattr(item, "token", None) or item for (_n, kind, item, _l, _m) in rows if kind == "negation"]
     rest = [item for (_n, kind, item, _l, _m) in rows if kind != "negation" and item not in nums]
     if negs:
         out.append("If a negation change was asked for (the user wants it), rerun with "

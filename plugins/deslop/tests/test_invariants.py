@@ -276,30 +276,29 @@ class Invariants(unittest.TestCase):
         found = [(name, t) for name, text in self.texts.items() for t in tables(text)]
         found += [(f"generated {n}", t) for n, t in enumerate(generated(), 1)]
         for name, (head, rows) in found:
-            if True:
-                for how in (lambda s: s, str.title, str.lower):
-                    rs = cased(rows, how)
-                    for old, new, c, i, j in swaps(head, rs):
-                        b, a = render(head, old), render(head, new)
-                        if F._same_cell(old[i][c], old[j][c]):
-                            continue   # "No" and "Not included" traded: one value, nothing moved
-                        if (F._yes_no(old[i][c]) is None) != (F._yes_no(old[j][c]) is None) or \
-                                (F._yes_no(old[i][c]) not in (None, F._yes_no(old[j][c]))) or \
-                                _negated_pair(old[i][c], old[j][c]):
-                            # A "No" or "none" cell traded with a value says the row has not got
-                            # what it had: a flipped yes/no cell, which the gate refuses.
-                            with self.subTest(text=name, flipped=a):
-                                ok, _rc, lines = F.verify(b, a, floor=0)
-                                self.assertFalse(ok, lines)
-                            continue
-                        with self.subTest(text=name, after=a):
-                            warned(self, b, a)
-                        if not re.search(r"[A-Za-z]", old[i][0] + old[j][0]):
-                            continue   # a list item needs a word before its colon
-                        lb = "".join(f"- {r[0]}: {r[c]}\n" for r in old)
-                        la = "".join(f"- {r[0]}: {r[c]}\n" for r in new)
-                        with self.subTest(text=name, after=la):
-                            warned(self, lb, la)
+            for how in (lambda s: s, str.title, str.lower):
+                rs = cased(rows, how)
+                for old, new, c, i, j in swaps(head, rs):
+                    b, a = render(head, old), render(head, new)
+                    if F._same_cell(old[i][c], old[j][c]):
+                        continue   # "No" and "Not included" traded: one value, nothing moved
+                    if (F._yes_no(old[i][c]) is None) != (F._yes_no(old[j][c]) is None) or \
+                            (F._yes_no(old[i][c]) not in (None, F._yes_no(old[j][c]))) or \
+                            _negated_pair(old[i][c], old[j][c]):
+                        # A "No" or "none" cell traded with a value says the row has not got
+                        # what it had: a flipped yes/no cell, which the gate refuses.
+                        with self.subTest(text=name, flipped=a):
+                            ok, _rc, lines = F.verify(b, a, floor=0)
+                            self.assertFalse(ok, lines)
+                        continue
+                    with self.subTest(text=name, after=a):
+                        warned(self, b, a)
+                    if not re.search(r"[A-Za-z]", old[i][0] + old[j][0]):
+                        continue   # a list item needs a word before its colon
+                    lb = "".join(f"- {r[0]}: {r[c]}\n" for r in old)
+                    la = "".join(f"- {r[0]}: {r[c]}\n" for r in new)
+                    with self.subTest(text=name, after=la):
+                        warned(self, lb, la)
 
     def test_two_values_traded_inside_one_row_are_warned(self):
         """Two values of one row traded with each other are warned, never blocked, inside one

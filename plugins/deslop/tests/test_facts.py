@@ -1094,6 +1094,33 @@ class FlagsAndLines(unittest.TestCase):
         self.assertNotEqual(F.verify("SSO is not supported.", "SSO is supported.", floor=0,
                                      allow_drop=tuple(words))[1], 1)
 
+    def test_a_verdict_never_depends_on_texts_checked_before(self):
+        """The same pair gives the same report alone and after other pairs: no claim, token or
+        cache from an earlier check leaks into a later one."""
+        import deslop_config as C  # noqa: PLC0415
+        import deslop_gate as G  # noqa: PLC0415
+        cfg = C.load()
+        pairs = [("| Feature | Free | Pro |\n| --- | --- | --- |\n| API access | No | Yes |\n| SSO | No | No |",
+                  "| Feature | Free | Pro |\n| --- | --- | --- |\n| API access | Yes | Yes |\n| SSO | No | No |"),
+                 ("Q: Do you support SSO?\nA: No.\nQ: Do you support SCIM?\nA: No.",
+                  "Q: Do you support SSO?\nA: Yes.\nQ: Do you support SCIM?\nA: Yes.")]
+        others = [("The Starter plan has no API access, and the Team plan has API access.",
+                   "The Starter plan has API access, and the Team plan has no API access."),
+                  ("Free does not include API access. Pro does not support SCIM.",
+                   "Free includes API access. Pro supports SCIM."),
+                  ("The app does not support SSO. It does not support SCIM.", "The app supports SSO and SCIM."),
+                  ("Revenue grew from 22% to 35% in Q3.", "Revenue grew from 35% to 22% in Q3.")]
+
+        def run(b, a):
+            return (F.verify(b, a, floor=0), G.run_check(a, cfg, before=b, floor=0, write=False)[:2],
+                    G.run_check(a, cfg, sources=(b,), floor=0, write=False)[:2])
+        alone = [run(b, a) for b, a in pairs]
+        for b, a in others:
+            run(b, a)
+            run(a, b)
+        self.assertEqual([run(b, a) for b, a in pairs], alone)
+        self.assertEqual([run(b, a) for b, a in reversed(pairs)][::-1], alone)
+
     def test_a_row_warning_names_the_rows_own_line(self):
         b = "\n".join(f"- Feature {i}: Q{1 + i % 4} 2027" for i in range(1, 20))
         a = b.replace("- Feature 15: Q4 2027", "- Feature 15: Q1 2028")
