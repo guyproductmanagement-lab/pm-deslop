@@ -22,9 +22,11 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Run the tests
+      - name: Run the tests (full run)
         shell: bash
-        run: python -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests
+        env:
+          DESLOP_FULL_TESTS: "1"
+        run: python -B -I plugins/deslop/tests/run.py
 
   validate:
     runs-on: ubuntu-latest

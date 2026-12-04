@@ -597,18 +597,19 @@ class ShellFilter(T.TempDir, unittest.TestCase):
         return out.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
 
     def test_every_call_the_gate_denies_passes_the_shell_filter(self):
-        denied = 0
+        denied = []
         for payload, kw in self.calls():
             payload.setdefault("cwd", str(self.tmp))
             cfg = C.load(str(self.store))
             cfg.update(gate=True, **kw)
             py = G.hook_pre(payload, cfg)
-            if not (py and py["hookSpecificOutput"]["permissionDecision"] == "deny"):
-                continue
-            denied += 1
+            if py and py["hookSpecificOutput"]["permissionDecision"] == "deny":
+                denied.append((payload, kw))
+        self.assertGreater(len(denied), 40)
+        # Every one through run.sh in the full run (DESLOP_FULL_TESTS=1); a spread of them by default.
+        for payload, kw in T.sample(denied, 8):
             with self.subTest(payload=payload):
                 self.assertTrue(self.run_sh(payload, kw.get("send_tools")), payload)
-        self.assertGreater(denied, 40)
         # The same call with spacing Claude Code may use.
         raw = '{ "tool_name" :  "mcp__slack__send_message" , "tool_input" : { "text" : "%s" } }' % UNCHECKED.strip()
         self.assertTrue(self.run_sh(None, raw=raw))
@@ -637,6 +638,8 @@ class ShellFilter(T.TempDir, unittest.TestCase):
                 py = G.hook_pre(payload, cfg)
                 if py and py["hookSpecificOutput"]["permissionDecision"] == "deny":
                     self.assertTrue(self.run_sh(None, raw=raw), raw)
+        if not T.FULL:
+            return     # the 17 MiB payload runs in the full run only
         big = json.dumps({"tool_name": "Bash", "tool_input": {
             "command": "echo \"" + (body + " ") * (17 * 2 ** 20 // (len(body) + 1)) + "\" | clip"}})
         self.assertGreater(len(big), 2 ** 24)
@@ -688,26 +691,28 @@ class SameDecision(T.TempDir, unittest.TestCase):
                  ("post", {"tool_name": "Write", "cwd": str(self.tmp), "session_id": "s1",
                            "tool_input": {"file_path": note}})]
         few = ['{"gate": true}', '{"lint_hook": "yes"}', '{"gate": false}']
+        runs = [(where, cfg, opt) for where in ("profile", "home", "env file")
+                for cfg in (configs if where == "profile" else few)
+                for opt in (opts if cfg in ("", '{"gate": false}', '{"gate": true}') else [{}])]
+        # Every spelling and home in the full run (DESLOP_FULL_TESTS=1); a spread of them by default.
         on = n = 0
-        for where in ("profile", "home", "env file"):
-            for cfg in configs if where == "profile" else few:
-                for opt in opts if cfg in ("", '{"gate": false}', '{"gate": true}') else [{}]:
-                    n += 1
-                    run = self.tmp / f"r{n}"
-                    profile, home = run / "profile", run / "home"
-                    target = {"profile": profile / ".deslop", "home": home / ".deslop", "env file": run}[where]
-                    target.mkdir(parents=True, exist_ok=True)
-                    (target / "config.json").write_text(cfg, encoding="utf-8")
-                    o = dict(opt)
-                    if where == "env file":
-                        o["DESLOP_CONFIG"] = str(target / "config.json")
-                    env = self.env(profile, home, o)
-                    for event, payload in calls:
-                        with self.subTest(where=where, cfg=cfg, opt=opt, event=event):
-                            sh, py = self.both(event, payload, env)
-                            self.assertEqual(sh, py)
-                            on += bool(py)
-        self.assertGreater(on, 20)
+        for where, cfg, opt in T.sample(runs, 8):
+            n += 1
+            run = self.tmp / f"r{n}"
+            profile, home = run / "profile", run / "home"
+            target = {"profile": profile / ".deslop", "home": home / ".deslop", "env file": run}[where]
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "config.json").write_text(cfg, encoding="utf-8")
+            o = dict(opt)
+            if where == "env file":
+                o["DESLOP_CONFIG"] = str(target / "config.json")
+            env = self.env(profile, home, o)
+            for event, payload in calls:
+                with self.subTest(where=where, cfg=cfg, opt=opt, event=event):
+                    sh, py = self.both(event, payload, env)
+                    self.assertEqual(sh, py)
+                    on += bool(py)
+        self.assertGreater(on, 20 if T.FULL else 2)
 
     def test_python_path_kept_in_the_store_runs_only_a_python(self):
         """On Windows without python on PATH, the py launcher's pick is kept in <store>/python-path.

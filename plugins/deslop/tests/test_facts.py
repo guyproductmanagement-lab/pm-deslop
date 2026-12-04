@@ -953,7 +953,8 @@ class Speed(unittest.TestCase):
             "prose": "Northwind Labs moved 1,200 rows for Acme on 2026-03-01 and did not stop. " * (n // 75),
             "versions and dates": "Release v6.4.2 or later ships from March 3 to March 10, billed annually. " * (n // 75),
         }
-        for name, text in shapes.items():
+        # Every shape in the full run (DESLOP_FULL_TESTS=1); a spread of them by default.
+        for name, text in T.sample(shapes.items(), 3):
             with self.subTest(shape=name):
                 t = time.perf_counter()
                 F.verify(text, text)

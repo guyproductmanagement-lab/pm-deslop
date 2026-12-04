@@ -955,9 +955,10 @@ def maintain(cfg, today=None, force=False):
     return out
 
 
-def print_maintain(s, out=sys.stderr):
+def print_maintain(s, out=None):
     if not s:
         return
+    out = out or sys.stderr     # read at the call, so a redirected stderr gets it
     for w in s["expired"]:
         print(f"learn: expired {w!r}: no hit and no correction in the expiry window", file=out)
     for r in s["retired"]:

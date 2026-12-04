@@ -5602,9 +5602,11 @@ class Regression(unittest.TestCase):
         import deslop_gate as G  # noqa: PLC0415
         cfg = C.load()
         warned = 0
+        # A receipt for every case in the full run (DESLOP_FULL_TESTS=1); a spread of them by default.
+        cases = T.sample(CASES, 120)
         with tempfile.TemporaryDirectory() as d:
             store = str(d)
-            for group, name, kind, before, after in CASES:
+            for group, name, kind, before, after in cases:
                 src = kind.startswith("src-")
                 with self.subTest(group=group, case=name):
                     kw = {"sources": (before,)} if src else {"before": before}
@@ -5616,7 +5618,7 @@ class Regression(unittest.TestCase):
                     self.assertEqual(rp is not None, passed, text)
                     if F.MOVED_HEAD in text:
                         warned += 1
-        self.assertGreater(warned, 300)
+        self.assertGreater(warned, 300 if T.FULL else 10)
 
 
 if __name__ == "__main__":

@@ -9,8 +9,9 @@ Thanks for helping. Keep changes small and tested.
 5. Before you open a pull request, run from the repo root:
 
    ```bash
-   python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests   # macOS, Linux
-   py -3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
+   python3 -B -I plugins/deslop/tests/run.py                       # macOS, Linux: about 15 s
+   py -3 -B -I plugins/deslop/tests/run.py                         # Windows
+   DESLOP_FULL_TESTS=1 python3 -B -I plugins/deslop/tests/run.py   # the full run CI does: about 40 s
    claude plugin validate --strict .
    claude plugin validate --strict plugins/deslop
    ```

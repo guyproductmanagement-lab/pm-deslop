@@ -665,13 +665,14 @@ class Speed(unittest.TestCase):
         cases = {"spaces": " " * n, "tabs": "\t" * n, "letters": "a" * n, "words": "word " * (n // 5),
                  "stops": "A. " * (n // 3), "em dashes": "—" * n, "lines": "\n" * n,
                  "prose": ("The export runs nightly and writes 12,400 rows. " * (n // 48))}
-        for name, text in cases.items():
+        # Every input in the full run (DESLOP_FULL_TESTS=1); a spread of them by default.
+        for name, text in T.sample(cases.items(), 3):
             with self.subTest(input=name):
                 t = time.perf_counter()
                 L.lint(text)
                 L.fix(text)
                 self.assertLess(time.perf_counter() - t, self.BOUND)
-        for name, text in {"tags": "<" * n, "comments": "<!--" * (n // 4)}.items():
+        for name, text in T.sample({"tags": "<" * n, "comments": "<!--" * (n // 4)}.items(), 1):
             with self.subTest(input=name):
                 t = time.perf_counter()
                 L.lint(text, "html")
