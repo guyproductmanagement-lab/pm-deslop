@@ -72,3 +72,12 @@ approve cancel confirm deploy drop hence launch merge regardless schedule ship t
 ; ("Furthermore,", "Slower builds"). Words ending in -ly, -ing or -ed are already plain.
 accordingly consequently despite furthermore indeed lastly likewise moreover namely nonetheless
 whereas heavy light loose loud narrow poor rich slow smart tight weak wide young
+; Plan, goal and key-result words: a line opening "Increase weekly active teams", "KR1: Reduce churn"
+; or "Headcount grew" opens on an ordinary word, not a name
+increase reduce decrease deliver hire recruit backfill headcount expand expansion achieve maintain
+drive halve triple retain convert migrate scale boost accelerate onboard onboarding sunset deprecate
+enable adopt hit win renew renewal lift minimize minimise maximize maximise eliminate consolidate
+automate streamline implement introduce activate upgrade downgrade rollout rollback ramp
+budget revenue churn margin pipeline roadmap target objective outcome deadline quota attrition
+retention adoption usage engagement activation conversion growth bookings signup signups spend
+forecast uptime latency throughput backlog
