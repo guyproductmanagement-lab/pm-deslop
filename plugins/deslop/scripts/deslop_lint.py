@@ -760,7 +760,7 @@ def learned_rules(store=None):
         say = e.get("say") or "the plain word"
         out.append(Rule("learned:" + e.get("slug", e.get("word", "?")), "learned",
                         "error" if e.get("level") == "error" else "warning",
-                        f"you corrected \"{e.get('word', '')}\" before", rx, None,
+                        "a phrase you corrected before", rx, None,
                         (lambda s: lambda m: s)(say), source="learned", spec=e))
     return out
 

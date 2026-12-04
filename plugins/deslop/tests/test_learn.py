@@ -57,6 +57,9 @@ class Promote(Base):
         r = T.run(["-"], stdin="Our touch bases are set. See `touch base`.\n", store=self.store)
         self.assertEqual(r.returncode, 1)
         self.assertEqual(r.stdout.count("learned:touch-base"), 1)
+        # The finding names the phrase once: "a phrase you corrected before: "touch bases"".
+        self.assertIn('a phrase you corrected before: "touch base', r.stdout)
+        self.assertEqual(r.stdout.count('"touch base'), 1, r.stdout)
         self.assertEqual(T.run(["--no-learned", "-"], stdin="Our touch base.\n", store=self.store).returncode, 0)
 
     def test_phrase_a_default_rule_catches_whole_is_not_added(self):
