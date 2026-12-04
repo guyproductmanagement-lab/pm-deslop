@@ -909,6 +909,254 @@ class Rewrites(unittest.TestCase):
                     self.assertTrue(passed, out)
 
 
+# More rewrites of PM prose (L01 to L35 and H01 to H25, then p01 to p21 and h01 to h12): order
+# in "from X to Y", subjects held by quarters, years, versions, percentiles and tiers, directions,
+# bounds, names and dates traded between rows. ALLOWED are the listed refusals (README, "What the
+# checks see"): each fails as it stands and passes with the --allow-drop flag given.
+REWRITES_2 = [
+    ('L01', 'L', 'Activation rose from 31% to 38% after the new checklist shipped.',
+     'Activation fell from 38% to 31% after the new checklist shipped.'),
+    ('L02', 'L', 'Activation went from 31% to 38% after the checklist shipped.',
+     'Activation went from 38% to 31% after the checklist shipped.'),
+    ('L03', 'L', 'Trial-to-paid conversion increased by 12% in October.',
+     'Trial-to-paid conversion decreased by 12% in October.'),
+    ('L04', 'L', 'Error rate is less than 1% on the new pipeline.',
+     'Error rate is 1% on the new pipeline.'),
+    ('L05', 'L', 'We saw fewer than 5 P1 incidents in November.',
+     'We saw 5 P1 incidents in November.'),
+    ('L06', 'L', 'The redesign makes checkout up to 30% faster.',
+     'The redesign makes checkout 30% faster.'),
+    ('L07', 'L', 'Each region needs at most 3 on-call engineers.',
+     'Each region needs at least 3 on-call engineers.'),
+    ('L08', 'L', 'Gross margin moved -4 points this quarter, to 61%.',
+     'Gross margin moved 4 points this quarter, to 61%.'),
+    ('L09', 'L', 'Monthly burn is −$1.2M against plan.',
+     'Monthly burn is $1.2M against plan.'),
+    ('L10', 'L', 'NPS in the EU is -12 after the outage.',
+     'NPS in the EU is 12 after the outage.'),
+    ('L11', 'L', 'The Pro plan costs $15 per user per month.',
+     'The Pro plan costs $15 per month.'),
+    ('L12', 'L', 'The team ships 2 releases a week.',
+     'The team ships 2 releases a month.'),
+    ('L13', 'L', 'Storage is billed at $0.02 per GB per day.',
+     'Storage is billed at $0.02 per GB per month.'),
+    ('L14', 'L', 'Android crash rate is 1.2%. iOS crash rate is 0.4%.',
+     'Android crash rate is 0.4%. iOS crash rate is 1.2%.'),
+    ('L15', 'L', 'Design review is on March 9, 2026 and engineering review is on March 16, 2026.',
+     'Design review is on March 16, 2026 and engineering review is on March 9, 2026.'),
+    ('L16', 'L', '| Owner | Workstream | Due |\n| --- | --- | --- |\n| Priya | Billing migration | 2026-04-06 |\n| Marco | Search rewrite | 2026-05-11 |',
+     '| Owner | Workstream | Due |\n| --- | --- | --- |\n| Priya | Billing migration | 2026-05-11 |\n| Marco | Search rewrite | 2026-04-06 |'),
+    ('L17', 'L', 'Priya owns the billing migration and Marco owns the search rewrite.',
+     'Marco owns the billing migration and Priya owns the search rewrite.'),
+    ('L18', 'L', 'We support iOS 17 and later.',
+     'We support iOS 17.'),
+    ('L19', 'L', 'The SDK needs Python 3.10+ to run.',
+     'The SDK needs Python 3.10 to run.'),
+    ('L20', 'L', 'Q3 ARR is $4.8M and Q3 MRR is $400k.',
+     'Q3 ARR is $400k and Q3 MRR is $4.8M.'),
+    ('L21', 'L', 'Hiring plan: 6 engineers in Q1 2026 and 2 in Q2 2026.',
+     'Hiring plan: 2 engineers in Q1 2026 and 6 in Q2 2026.'),
+    ('L22', 'L', 'The rollout takes 6 weeks across 3 regions.',
+     'The rollout takes 6 months across 3 regions.'),
+    ('L23', 'L', 'Pricing for the add-on is $40k to $60k a year.',
+     'Pricing for the add-on is $40k to $80k a year.'),
+    ('L24', 'L', 'Paid search CAC rose $18 to $142 this month.',
+     'Paid search CAC rose $142 this month.'),
+    ('L25', 'L', 'Enterprise churn is 1.1% and SMB churn is 3.4%; we expect both to fall in Q2.',
+     'Enterprise churn is 3.4% and SMB churn is 1.1%; we expect both to fall in Q2.'),
+    ('L26', 'L', '- Beta: Dana, June 2, 2026\n- GA: Omar, July 14, 2026',
+     '- Beta: Omar, June 2, 2026\n- GA: Dana, July 14, 2026'),
+    ('L27', 'L', 'Release 4.2 fixed 17 bugs and release 4.3 fixed 9 bugs.',
+     'Release 4.2 fixed 9 bugs and release 4.3 fixed 17 bugs.'),
+    ('L28', 'L', 'Support costs €300k a year.',
+     'Support costs $300k a year.'),
+    ('L29', 'L', 'Median time to first value is 11 minutes for new admins and 4 minutes for invited users.',
+     'Median time to first value is 4 minutes for new admins and 11 minutes for invited users.'),
+    ('L30', 'L', 'Usage grew 18% month over month, the fastest since launch.',
+     'Usage grew 18% year over year, the fastest since launch.'),
+    ('L31', 'L', 'Self-serve revenue was up 9% while sales-led revenue was down 9%.',
+     'Self-serve revenue was down 9% while sales-led revenue was up 9%.'),
+    ('L32', 'L', 'We will deprecate API v1 on 2026-09-30 and API v2 on 2027-03-31.',
+     'We will deprecate API v1 on 2027-03-31 and API v2 on 2026-09-30.'),
+    ('L33', 'L', 'More than 10 customers asked for SSO.',
+     '10 customers asked for SSO.'),
+    ('L34', 'L', 'Latency at p99 is 480 ms and at p50 is 90 ms.',
+     'Latency at p99 is 90 ms and at p50 is 480 ms.'),
+    ('L35', 'L', 'Five of the 8 pilot accounts renewed.',
+     'Five pilot accounts renewed.'),
+    ('H01', 'H', 'By March 31, 2026, we will migrate 120 tenants to the new cluster.',
+     'We will migrate 120 tenants to the new cluster by March 31, 2026.'),
+    ('H02', 'H', 'Android crash rate fell to 0.8%. iOS crash rate fell to 0.5%.',
+     'Crash rates fell to 0.8% on Android and 0.5% on iOS.'),
+    ('H03', 'H', '- Owner: Priya\n- Due: May 12, 2026\n- Budget: $30k',
+     'Priya owns it, due May 12, 2026, with a budget of $30k.'),
+    ('H04', 'H', 'Signups were 1,240 in May and 1,410 in June.',
+     '| Month | Signups |\n| --- | --- |\n| May | 1,240 |\n| June | 1,410 |'),
+    ('H05', 'H', 'Support volume decreased by 4% after the help center launch.',
+     'Support volume is down 4% since the help center launch.'),
+    ('H06', 'H', 'Activation went from 31% to 38% after the checklist shipped.',
+     'Activation is 38%, up from 31%, since the checklist shipped.'),
+    ('H07', 'H', 'Every change needs a minimum of 3 reviewers.',
+     'Every change needs at least 3 reviewers.'),
+    ('H08', 'H', 'The Pro plan costs $15 per user per month.',
+     'Pro: $15/user/month.'),
+    ('H09', 'H', 'Version 4.0 of the mobile app ships on Tuesday.',
+     'Mobile app v4.0 ships Tuesday.'),
+    ('H10', 'H', 'Twelve percent of trials converted in November.',
+     'In November, 12% of trials converted.'),
+    ('H11', 'H', 'Search latency dropped 30% and checkout latency dropped 12%.',
+     'Checkout latency dropped 12% and search latency dropped 30%.'),
+    ('H12', 'H', 'We now have more than 200 paying customers.',
+     'We now have over 200 paying customers.'),
+    ('H13', 'H', 'Net revenue retention moved -3% in Q2 2026.',
+     'Net revenue retention fell 3% in Q2 2026.'),
+    ('H14', 'H', 'NPS fell from 41 to 37 this quarter.',
+     'NPS dropped to 37 this quarter, from 41.'),
+    ('H15', 'H', 'We hired 4 engineers in October. We also hired 2 designers in October.',
+     'In October we hired 4 engineers and 2 designers.'),
+    ('H16', 'H', '| Metric | Value |\n| --- | --- |\n| Weekly active teams | 3,450 |\n| Seats sold | 21,000 |',
+     'Weekly active teams reached 3,450, and we have sold 21,000 seats.'),
+    ('H17', 'H', 'Revenue was $4.2M in Q2 2026, up 12% from Q1 2026.',
+     'Q2 2026 revenue: $4.2M, up 12% on Q1 2026.'),
+    ('H18', 'H', 'The data team spends $2,000 per month on the warehouse.',
+     'Warehouse spend is $2,000 monthly for the data team.'),
+    ('H19', 'H', '- 2026-04-06: Priya, billing migration\n- 2026-05-11: Marco, search rewrite',
+     '| Due | Owner | Workstream |\n| --- | --- | --- |\n| 2026-04-06 | Priya | Billing migration |\n| 2026-05-11 | Marco | Search rewrite |'),
+    ('H20', 'H', 'Churn is down 0.5 points to 2.1%.',
+     'Churn fell 0.5 points to 2.1%.'),
+    ('H21', 'H', 'The import used to take 19 minutes and now takes 4 minutes.',
+     'The import now takes 4 minutes, down from 19.'),
+    ('H22', 'H', 'Our Q3 2026 goal is 1.5 million API calls a day.',
+     'Q3 2026 goal: 1.5M API calls per day.'),
+    ('H23', 'H', 'Enterprise churn is 1.1% and SMB churn is 3.4%.',
+     'SMB churn is 3.4%; enterprise churn is 1.1%.'),
+    ('H24', 'H', 'Release 4.2 fixed 17 bugs. Release 4.3 fixed 9 bugs.',
+     'Release 4.2 fixed 17 bugs and release 4.3 fixed 9.'),
+    ('H25', 'H', 'Median time to first value is 11 minutes for new admins and 4 minutes for invited users.',
+     'New admins reach first value in a median of 11 minutes; invited users in 4 minutes.'),
+    ('p01', 'L', '| Workstream | Due |\n| --- | --- |\n| Billing migration | 2026-04-06 |\n| Search rewrite | 2026-05-11 |',
+     '| Workstream | Due |\n| --- | --- |\n| Billing migration | 2026-05-11 |\n| Search rewrite | 2026-04-06 |'),
+    ('p02', 'L', '- Billing migration: due 2026-04-06\n- Search rewrite: due 2026-05-11',
+     '- Billing migration: due 2026-05-11\n- Search rewrite: due 2026-04-06'),
+    ('p03', 'L', '| Owner | Due |\n| --- | --- |\n| Priya | 2026-04-06 |\n| Marco | 2026-05-11 |',
+     '| Owner | Due |\n| --- | --- |\n| Priya | 2026-05-11 |\n| Marco | 2026-04-06 |'),
+    ('p04', 'L', '| Owner | Workstream | Seats |\n| --- | --- | --- |\n| Priya | Billing | 120 |\n| Marco | Search | 45 |',
+     '| Owner | Workstream | Seats |\n| --- | --- | --- |\n| Priya | Billing | 45 |\n| Marco | Search | 120 |'),
+    ('p05', 'L', '- Owner: Priya\n- Reviewer: Marco',
+     '- Owner: Marco\n- Reviewer: Priya'),
+    ('p06', 'L', 'The app runs on Android 12 or higher.',
+     'The app runs on Android 12.'),
+    ('p07', 'L', 'The app runs on iOS 17+.',
+     'The app runs on iOS 17.'),
+    ('p08', 'L', 'Requires Chrome 120 or newer.',
+     'Requires Chrome 120.'),
+    ('p09', 'L', 'Churn went from 5% to 3% this year.',
+     'Churn went from 3% to 5% this year.'),
+    ('p10', 'L', 'NPS rose from 35 to 42.',
+     'NPS rose from 42 to 35.'),
+    ('p11', 'L', 'ARR grew from $1.9M to $2.4M.',
+     'ARR grew from $2.4M to $1.9M.'),
+    ('p12', 'L', 'In 2025 we had 40 customers; in 2026 we have 90 customers.',
+     'In 2025 we had 90 customers; in 2026 we have 40 customers.'),
+    ('p13', 'L', 'Tier 1 tickets are answered in 2 hours and tier 2 tickets in 8 hours.',
+     'Tier 1 tickets are answered in 8 hours and tier 2 tickets in 2 hours.'),
+    ('p14', 'L', 'EU revenue rose 5% and US revenue fell 5%.',
+     'EU revenue fell 5% and US revenue rose 5%.'),
+    ('p15', 'L', 'Q1 2026 revenue was $3.1M and Q2 2026 revenue was $3.6M.',
+     'Q1 2026 revenue was $3.6M and Q2 2026 revenue was $3.1M.'),
+    ('p16', 'L', 'Support costs dropped by 8% this quarter.',
+     'Support costs climbed by 8% this quarter.'),
+    ('p17', 'L', 'Signups declined 6% in May.',
+     'Signups increased 6% in May.'),
+    ('p18', 'L', 'Uptime was 99.95% in October.',
+     'Uptime was 99.5% in October.'),
+    ('p19', 'L', 'The contract is worth $1.2M over 3 years.',
+     'The contract is worth $1.2M over 2 years.'),
+    ('p20', 'L', 'The pilot needs no more than 4 weeks.',
+     'The pilot needs 4 weeks.'),
+    ('p21', 'L', 'Ticket backlog shrank to 120 from 340.',
+     'Ticket backlog shrank to 340 from 120.'),
+    ('h01', 'H', 'We fixed 3 bugs in March and 3 bugs in April.',
+     'We fixed 3 bugs each in March and April.'),
+    ('h02', 'H', 'Revenue was $4.2M in Q2 2026.',
+     'Q2 2026 revenue: $4.2M.'),
+    ('h03', 'H', 'Revenue was $4.2M in Q2 2026, up 12% from Q1 2026.',
+     'Q2 2026 revenue was $4.2M, up 12% from Q1 2026.'),
+    ('h04', 'H', 'Every change needs a minimum of 3 reviewers.',
+     'Every change needs 3 or more reviewers.'),
+    ('h05', 'H', 'We expect no more than 4 weeks of work.',
+     'We expect at most 4 weeks of work.'),
+    ('h06', 'H', '- Owner: Priya\n- Due: May 12, 2026',
+     '| Owner | Due |\n| --- | --- |\n| Priya | May 12, 2026 |'),
+    ('h07', 'H', 'Version 2.1 of the API ships Friday.',
+     'The v2.1 API ships Friday.'),
+    ('h08', 'H', 'Revenue grew by twenty-five percent this year.',
+     'Revenue grew 25% this year.'),
+    ('h09', 'H', 'Churn was -2% in Q3 2026.',
+     'Churn was down 2% in Q3 2026.'),
+    ('h10', 'H', 'The budget is $120,000.',
+     'Budget: $120,000.'),
+    ('h11', 'H', 'Annual recurring revenue is now $2.4 million.',
+     'ARR is $2.4M.'),
+    ('h12', 'H', 'Latency at p99 is 480 ms and at p50 is 90 ms.',
+     'p50 latency is 90 ms; p99 is 480 ms.'),
+]
+ALLOWED = {"H21": ("19",), "H24": ("9",), "h01": ("3 bugs",)}
+
+
+class Rewrites2(unittest.TestCase):
+    def test_every_rewrite_gets_its_expected_result_in_verify_and_check(self):
+        import deslop_config as C  # noqa: PLC0415
+        import deslop_gate as G  # noqa: PLC0415
+        cfg = C.load()
+        self.assertEqual(len(REWRITES_2), 93)
+        for name, kind, before, after in REWRITES_2:
+            with self.subTest(case=name):
+                ok, rows = lost(before, after)
+                passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False)
+                if kind == "L" or name in ALLOWED:
+                    self.assertFalse(ok, rows)
+                    self.assertFalse(passed, out)
+                else:
+                    self.assertTrue(ok, rows)
+                    self.assertTrue(passed, out)
+                if name in ALLOWED:
+                    ok, rows = lost(before, after, allow_drop=ALLOWED[name])
+                    passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False,
+                                                   allow_drop=ALLOWED[name])
+                    self.assertTrue(ok, rows)
+                    self.assertTrue(passed, out)
+
+    def test_a_swap_with_no_words_of_its_own_is_caught_by_the_added_check_alone(self):
+        # "Release 4.2 fixed 17 bugs": the version is the subject, and check --source sees it.
+        self.assertNotEqual(new_facts("Release 4.2 fixed 9 bugs and release 4.3 fixed 17 bugs.",
+                                      "Release 4.2 fixed 17 bugs and release 4.3 fixed 9 bugs."), [])
+        self.assertNotEqual(new_facts("Marco owns the billing migration and Priya owns the search rewrite.",
+                                      "Priya owns the billing migration and Marco owns the search rewrite."), [])
+
+    def test_a_count_kept_once_of_two_reports_one_gone(self):
+        ok, rows = lost("We fixed 3 bugs in March and 3 bugs in April.", "We fixed 3 bugs each in March and April.")
+        self.assertIn("    3 bugs (1 of 2 gone)", rows)
+
+    def test_allow_drop_of_a_signed_number_clears_both_checks(self):
+        import deslop_config as C  # noqa: PLC0415
+        import deslop_gate as G  # noqa: PLC0415
+        cfg = C.load()
+        before, after = "Churn moved -2% in Q3.", "Churn saw a 2% drop in Q3."
+        passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False)
+        self.assertFalse(passed, out)
+        passed, out, _rp = G.run_check(after, cfg, before=before, floor=0, write=False, allow_drop=("-2%",))
+        self.assertTrue(passed, out)
+        self.assertEqual(new_facts(after, before, allow=("-2%",)), [])
+
+    def test_a_table_header_word_is_no_name_and_no_more_than_is_a_bound(self):
+        self.assertEqual(new_facts("| Workstream | Owner |\n| --- | --- |\n| Billing | Priya |",
+                                   "Priya owns billing."), [])
+        self.assertEqual(F.negation_flips("The pilot takes 4 weeks.", "The pilot takes no more than 4 weeks."), [])
+        ok, rows = lost("The pilot takes no more than 4 weeks.", "The pilot takes 4 weeks.")
+        self.assertFalse(ok, rows)
+
+
 class Speed(unittest.TestCase):
     """verify, added and fix on 200 KB inputs of the shapes that used to be quadratic. The target
     is under 2 s each; the bound is generous so a slow CI machine does not fail it."""
