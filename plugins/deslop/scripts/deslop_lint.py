@@ -578,9 +578,12 @@ def _first_word(sentence):
 
 
 def find_same_start(text, masked, opts):
-    """Three or more sentences in a row that open on the same word."""
+    """Three or more sentences in a row that open on the same word. The finding points at the
+    first sentence of the run, not at the paragraph."""
     for first, lines in prose_blocks(masked):
-        sents = split_sentences(" ".join(lines))
+        joined = " ".join(lines)
+        spans = sentence_spans(joined)
+        sents = [joined[a:b].strip() for a, b in spans]
         i = 0
         while i < len(sents):
             w = _first_word(sents[i])
@@ -588,7 +591,13 @@ def find_same_start(text, masked, opts):
             while w and j < len(sents) and _first_word(sents[j]) == w:
                 j += 1
             if w and j - i >= SAME_START_RUN:
-                yield first, 1, f'{j - i} sentences in a row start with "{w}"; vary or merge them'
+                a, b = spans[i]
+                off = a + len(joined[a:b]) - len(joined[a:b].lstrip())
+                n = 0
+                while n + 1 < len(lines) and off > len(lines[n]):
+                    off -= len(lines[n]) + 1
+                    n += 1
+                yield first + n, off + 1, f'{j - i} sentences in a row start with "{w}"; vary or merge them'
             i = max(j, i + 1)
 
 

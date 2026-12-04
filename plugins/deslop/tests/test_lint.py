@@ -168,6 +168,14 @@ class Masking(unittest.TestCase):
     def test_line_and_column_point_at_the_match(self):
         f = [x for x in L.lint("Fine line.\nWe will utilize it.") if x["rule"] == "filler"][0]
         self.assertEqual((f["line"], f["col"]), (2, 9))
+        # same-start points at the first sentence of the run, on its own line.
+        for text, at in (("We moved the printer on Monday. The cable was new. The jack was dead. The ticket is open.",
+                          (1, 33)),
+                         ("Intro line here.\nWe moved it. The cable was new.\nThe jack was dead. The ticket is open.",
+                          (2, 14))):
+            with self.subTest(text=text[:30]):
+                f = [x for x in L.lint(text) if x["rule"] == "same-start"][0]
+                self.assertEqual((f["line"], f["col"]), at)
 
 
 class Score(unittest.TestCase):
