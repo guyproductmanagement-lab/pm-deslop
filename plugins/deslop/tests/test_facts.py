@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 import unittest
 
@@ -351,7 +352,7 @@ class FactParity(unittest.TestCase):
         ok, rc, lines = F.verify("We have not refunded every order from the March outage.", before, floor=0)
         self.assertTrue(any(x.startswith("LOST negation") for x in lines), lines)
         ok, rc, lines = F.verify(before, "We have not refunded every order from the March outage.", floor=0,
-                                 allow_drop=("refunded",))
+                                 allow_drop=("refunded order march outage",))
         self.assertTrue(ok, lines)
 
     def test_the_floor_message_says_how_to_pass_a_targeted_edit(self):
@@ -618,13 +619,17 @@ class NegationParaphrase(unittest.TestCase):
 
     def test_allow_drop_waives_a_negation_in_both_checks(self):
         after = "The export supports SSO."
-        for tok in ("support", "supports", "not support"):
+        # The claim is cleared by the flag its refusal prints, its verb and object, in any case or
+        # form; the bare verb, which names no one claim, and a word of the subject clear nothing.
+        for tok in ("support sso", "support SSO", "supports SSO", "not support sso"):
             with self.subTest(tok=tok):
                 ok, rows = lost(self.SRC, after, allow_drop=(tok,))
                 self.assertTrue(ok, rows)
                 self.assertEqual(new_facts(after, self.SRC, allow=(tok,)), [])
-        ok, rows = lost(self.SRC, after, allow_drop=("export",))
-        self.assertFalse(ok, rows)
+        for tok in ("support", "export", "sso"):
+            with self.subTest(tok=tok):
+                ok, rows = lost(self.SRC, after, allow_drop=(tok,))
+                self.assertFalse(ok, rows)
 
     def test_a_subject_negation_matches_a_negation_said_another_way(self):
         """ "Nothing", "nobody", "no one" and "none" negate the claim their clause makes."""
@@ -671,7 +676,8 @@ class NegationParaphrase(unittest.TestCase):
         cfg = C.load()
         ok, out, _rp = G.run_check("The export supports SSO.", cfg, before=self.SRC, write=False)
         self.assertFalse(ok)
-        ok, out, _rp = G.run_check("The export supports SSO.", cfg, before=self.SRC, allow_drop=("support",),
+        self.assertIn('--allow-drop "support sso"', "\n".join(out))
+        ok, out, _rp = G.run_check("The export supports SSO.", cfg, before=self.SRC, allow_drop=("support sso",),
                                    write=False)
         self.assertTrue(ok, out)
 
@@ -1068,13 +1074,25 @@ class FlagsAndLines(unittest.TestCase):
         self.assertEqual(rc, 1)
         for flag in ("support sso", "support scim", "support okta groups"):
             self.assertIn(f'--allow-drop "{flag}"', text)
-        # One claim's flag clears that claim only; the verb clears all three, each listed.
+        # One claim's flag clears that claim only; the bare verb, which the refusal did not print,
+        # clears none of them; the three printed flags clear all three, each listed.
         _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("support sso",))
         self.assertEqual(rc, 1)
-        self.assertEqual(sum("LOST negation" in x for x in lines), 1)
+        self.assertIn("LOST negation (2)", "\n".join(lines))
+        self.assertIn("DROPPED ON PURPOSE (--allow-drop, 1)", "\n".join(lines))
         _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("support",))
+        self.assertEqual(rc, 1)
+        self.assertIn("LOST negation (3)", "\n".join(lines))
+        _ok, rc, lines = F.verify(b, a, floor=0, allow_drop=("support sso", "support scim", "support okta groups"))
         self.assertNotEqual(rc, 1)
         self.assertIn("DROPPED ON PURPOSE (--allow-drop, 3)", "\n".join(lines))
+        # A single word still clears a flip whose refusal printed that word.
+        _ok, rc, lines = F.verify("SSO is not supported.", "SSO is supported.", floor=0)
+        self.assertEqual(rc, 1)
+        words = re.findall(r'--allow-drop "([^"]+)"', "\n".join(lines))
+        self.assertEqual(len(words), 1)
+        self.assertNotEqual(F.verify("SSO is not supported.", "SSO is supported.", floor=0,
+                                     allow_drop=tuple(words))[1], 1)
 
     def test_a_row_warning_names_the_rows_own_line(self):
         b = "\n".join(f"- Feature {i}: Q{1 + i % 4} 2027" for i in range(1, 20))

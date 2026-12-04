@@ -3336,11 +3336,10 @@ def negation_waived(stem, allow):
         t = re.sub(r"^not\s+", "", tok.strip().lower())
         if t == stem or (t and " " not in t and _stem(t) == stem):
             return tok
-        if stem in _CLAIM_NEED and set(_stems_of(tok).split()) and \
-                set(_stems_of(tok).split()) <= set(_stems_of(stem).split()):
-            # A negated claim is cleared by its verb and object ("support sso") or a word of them
-            # ("support" clears every "does not support ..." turned, and each is listed as
-            # dropped on purpose); never by a word of its subject or of another claim.
+        if stem in _CLAIM_NEED and _stems_of(tok) and _stems_of(tok) == _stems_of(stem):
+            # A negated claim is cleared by the flag its refusal printed, its verb and object
+            # ("support sso"), and by nothing else: not the bare verb, which would clear every
+            # claim of that verb, nor a word of its subject or of another claim.
             return tok
     return None
 
@@ -4561,11 +4560,15 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
             _neg_new(new, no, msg, lines[no - 1] if no <= len(lines) else "", stem)
             seen.add(stem)
     # A yes/no answer a source gives that the rewrite says the other way, or back.
-    neg_claims = []
+    neg_claims, answered = [], set()
     for stem, no, msg, _kind in _claim_flips(srcs.raw, raw_rewrite):
         if stem in _CLAIM_NEED:
             neg_claims.append((stem, no, msg))
-        elif stem not in seen and not negation_waived(stem, allow):
+            continue
+        # A yes/no answer turned: the negated sentence that turned it is that same flip, waived
+        # or not, and is not reported again.
+        answered.add(stem)
+        if stem not in seen and not negation_waived(stem, allow):
             _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
             seen.add(stem)
     # A word whose flip turned negated claims explain is reported claim by claim, at the end.
@@ -4610,7 +4613,7 @@ def added(rewrite, srcs, names=frozenset(), allow=(), moved=None):
     # "It does not cover macOS" merged into "covers Windows and macOS"): one flag per claim, and
     # none where a word of it is flagged above already.
     for stem, no, msg in neg_claims:
-        if not _CLAIM_NEED[stem] & seen and not negation_waived(stem, allow):
+        if not _CLAIM_NEED[stem] & (seen | answered) and not negation_waived(stem, allow):
             _neg_new(new, no, msg, lines[no - 1] if 0 < no <= len(lines) else "", stem)
             seen.add(stem)
     if allow:
