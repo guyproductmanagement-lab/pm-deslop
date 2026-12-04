@@ -321,7 +321,7 @@ class Cli(T.TempDir, unittest.TestCase):
 
 
 class Defaults(T.TempDir, unittest.TestCase):
-    """Stranger-friendly defaults: house-style rules are opt-in, one line away."""
+    """Defaults for a new user: house-style rules are opt-in, one line away."""
 
     BULLETS = ("- Install the CLI, and log in with your team account.\n"
                "- The export runs every night at two in the morning. It writes one file per table to the folder.\n"
@@ -355,7 +355,7 @@ class Defaults(T.TempDir, unittest.TestCase):
         L.load_rules(dict(C.load(str(self.store)), presets=["nope"]), str(self.store), errors=errors)
         self.assertTrue(any("no preset 'nope'" in e and "strict" in e for e in errors), errors)
 
-    def test_stock_ai_phrases_the_stranger_test_found(self):
+    def test_common_stock_ai_phrases_fire(self):
         for text, rule in (("In today's rapidly evolving data landscape, teams need exports.", "scene-opener"),
                            ("We're thrilled to announce the new export.", "stock-opener"),
                            ("Thank you so much for reaching out about the export.", "stock-opener"),

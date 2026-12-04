@@ -217,7 +217,7 @@ TWO = ("The export writes one file per table to the shared folder.\n"
 
 
 class GateHoles(T.TempDir, unittest.TestCase):
-    """The audit's ways around the gate, each closed. Calls the hook bodies directly."""
+    """Ways around the gate, each closed. Calls the hook bodies directly."""
 
     def cfg(self, **kw):
         c = C.load(str(self.store))
@@ -333,7 +333,7 @@ UNCHECKED = ("Our migration plan moves every customer to the new region by the e
 
 
 class ClipboardClass(T.TempDir, unittest.TestCase):
-    """Second review: what reaches the clipboard is what is checked. Prose files only; heredocs,
+    """What reaches the clipboard is what is checked. Prose files only; heredocs,
     here-strings, variables and filters; quoted newlines are not command breaks."""
 
     def cfg(self, **kw):

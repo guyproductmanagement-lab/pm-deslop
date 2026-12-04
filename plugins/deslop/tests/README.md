@@ -21,7 +21,7 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
   - The score and the pass mark; user rule files that add, change, trim and switch off rules; allow lists; broken entries reported, not fatal
   - The CLI: exit codes, stdin, `--json`, `fix`, `--lines`, `--disable`, limits, refused code files; the hit log holds no text; `rules` lists the opt-in rules; no `__pycache__` is written beside the scripts
   - Defaults: the bullet-style rules are off; one rules-file line turns one on; the strict preset turns on all four and makes two em dashes an error; an unknown preset is reported; the project README raises no error and no opt-in rule
-  - Stock AI phrases from the stranger test ("rapidly evolving data landscape", "We're thrilled to announce", "Thank you so much for reaching out", "It's a journey", "exciting updates") fire
+  - Stock AI phrases ("rapidly evolving data landscape", "We're thrilled to announce", "Thank you so much for reaching out", "It's a journey", "exciting updates") fire
   - The Vale export writes only patterns RE2 can run and lists the rest; learned phrases only with `--learned`
   - fix keeps every fact: on a set of fact-dense sentences, the fact set and every number are the same before and after; a sign-off that also asks for something stays; ranges stay ranges
   - Ordinary human writing ("In today's meeting", "As an AI researcher", "Let me know if you have any questions") raises no error; em dashes only warn by default; under the strict preset one em dash warns, and so does one pair around an aside, and two asides are an error
@@ -30,7 +30,7 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
   - Stock AI text (comprehensive overview, frictionless, "It's not about X. It's about Y.") fails, and AI text with curly apostrophes fails the same way; each apostrophe rule fires on both forms
   - fix leaves a dash between two range words alone: quarters (`Q3`), months, weekdays, percents, prices and years
   - fix never makes a comma splice: a lone dash before a full clause becomes a semicolon, two dashes around an aside become commas, and a dash it cannot read is left alone
-  - The phrasings the second stranger test missed ("Haulio is thrilled to announce", "which is a significant milestone", "Please don't hesitate to", "key takeaways from", "actionable insights", "Whether you are a startup or an enterprise", "We leverage") fire; `multi-sentence-bullet` counts two short sentences after a bold label
+  - More stock AI phrasings ("Haulio is thrilled to announce", "which is a significant milestone", "Please don't hesitate to", "key takeaways from", "actionable insights", "Whether you are a startup or an enterprise", "We leverage") fire; `multi-sentence-bullet` counts two short sentences after a bold label
   - Speed: 200 KB of spaces, tabs, letters, stops, em dashes, prose, "<" or "<!--" lints in under the bound
 - `test_facts.py`
   - verify passes a clean cut and rejects each kind of lost fact; `--allow-drop`, the floor and `--grew`; the floor is off by default, and its rejection says how to pass a targeted edit (`--floor 0`)
@@ -50,7 +50,7 @@ Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` poin
   - Clipboard: a log, CSV, JSON or other non-prose file passes; a heredoc, here-string, echoed text or a variable set to one is the copied text; `sed`, `awk`, `head`, `tr`, `Select-Object` or `-replace` between a prose file and the clipboard is denied even with a receipt; a multi-line commit message that mentions `clip` is not a copy; a continued line is one command
   - Short fields next to a receipted field need a receipt; receipts are salted per store and hold no text; a legacy receipt that held text is rewritten as hashes on first read and keeps its age; an unsalted one is not read
   - The stop gate blocks and then lets go; the lint hook reports only changed lines; bad payloads never fail; the off switch works
-  - The holes the audit found: appended, dropped or reordered lines; "~~not~~"; "clip" in a commit message; copy then clip; quoted text piped to the clipboard; a send split over short fields; read tools; data files and a stop gate that blocked every turn
+  - Ways around the gate are closed: appended, dropped or reordered lines; "~~not~~"; "clip" in a commit message; copy then clip; quoted text piped to the clipboard; a send split over short fields; read tools; data files and a stop gate that blocked every turn
   - Receipts hold hashes, not text, and old ones are removed; check says when no fact check ran, and `require_facts` refuses such a receipt
   - An option at its default does not override `config.json`; `config.json` alone turns the gate on
 - `test_learn.py`

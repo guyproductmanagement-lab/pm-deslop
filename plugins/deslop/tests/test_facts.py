@@ -116,7 +116,7 @@ class Added(unittest.TestCase):
 
 
 class Swaps(unittest.TestCase):
-    """The audit's cases: each passed before, each must be caught now."""
+    """Swapped, changed or invented facts in a rewrite: each must be caught."""
     SRC = ("The export finishes in 4 minutes, down from 19, and writes 12,400 rows per run. "
            "It does not support SSO yet.")
 
@@ -187,7 +187,7 @@ def new_facts(rewrite, *sources, **kw):
 
 
 class FactParity(unittest.TestCase):
-    """Second-review classes: a fact that counts when it is added must count when it is cut, and
+    """A fact that counts when it is added must count when it is cut, and
     a change to its currency, unit or version is a change, in both checks."""
 
     def test_a_name_cut_anywhere_is_lost(self):
@@ -256,7 +256,7 @@ class FactParity(unittest.TestCase):
         self.assertFalse(any(r.strip() == "AI" for r in rows), rows)
 
     def test_ordinary_capitalised_words_in_titles_and_sentence_starts_are_not_names(self):
-        """The audit's abstract: "Attendees" opens a sentence and "Scale" sits in a Title Case
+        """A conference abstract: "Attendees" opens a sentence and "Scale" sits in a Title Case
         title. Neither is a name; a real name in the same places still is."""
         body = ("In the age of AI, observability matters. Attendees will learn how Corvex cut alert "
                 "noise by 40%. Deployments got calmer. Readiness reviews got shorter.")
