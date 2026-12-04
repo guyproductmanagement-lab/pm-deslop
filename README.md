@@ -489,7 +489,8 @@ BasedOnStyles = Deslop
 ## Trust
 
 - deslop reads the files you name, plus what a hook hands it: the file Claude just wrote, or the input of a send
-- It writes only the files you pass to `fix` and its own folder, `~/.deslop/`; it turns off Python's `__pycache__` for its own scripts
+- It writes only the files you pass to `fix` and its own folder, `~/.deslop/`; it turns off Python's `__pycache__` for its own scripts. On Windows, when only the `py` launcher finds Python, the hook keeps that Python's path in `deslop-python-path` in your temp folder, so later hooks skip the launcher
+- The `pre` hook reads the tool call in bash first and starts Python only for a call that could be a send: a command that names a clipboard command, or a tool whose name holds a send word (any tool but Bash and PowerShell when you change `send_tools`)
 - That folder holds receipts (salted hashes of each checked text and its lines, no plain text, removed after `receipt_days`), the salt, your accepted text, the corrections log, and counts with no text
 - It makes no network calls and runs no other programs; `plugin.json` declares an empty `network.hosts`
 - The hooks run with your user permissions and are not sandboxed

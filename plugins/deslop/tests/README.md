@@ -7,7 +7,7 @@ python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tes
 py -3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests     # Windows
 ```
 
-The full run takes about two minutes. `-B` keeps Python from writing `__pycache__` folders into the clone. Each file also runs alone, for example `python3 -B -I plugins/deslop/tests/test_learn.py` (`py -3 -B -I ...` on Windows).
+The full run takes about 90 seconds. `-B` keeps Python from writing `__pycache__` folders into the clone. Each file also runs alone, for example `python3 -B -I plugins/deslop/tests/test_learn.py` (`py -3 -B -I ...` on Windows).
 
 Every test uses its own temp store: `DESLOP_HOME`, `HOME` and `USERPROFILE` point at a temp folder for the whole run, and any `CLAUDE_PLUGIN_OPTION_*` in your shell is cleared. Nothing in your home folder is read or written. All text in the tests and fixtures is invented.
 

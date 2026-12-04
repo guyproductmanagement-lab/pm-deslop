@@ -33,6 +33,12 @@ import os
 import pathlib
 import sys
 
+if sys.version_info < (3, 10):
+    sys.stderr.write("deslop: needs Python 3.10 or later; this is Python %d.%d (%s). Install a newer "
+                     "Python 3 and put it first on PATH.\n" % (sys.version_info[0], sys.version_info[1], sys.executable))
+    # A hook does nothing rather than fail the tool call; a command fails as a usage error.
+    sys.exit(0 if sys.argv[1:2] == ["hook"] else 2)
+
 # deslop writes only the files you pass to fix and its own store: no __pycache__ beside the scripts.
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent

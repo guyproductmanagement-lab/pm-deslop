@@ -487,5 +487,121 @@ class FieldsAndReceipts(T.TempDir, unittest.TestCase):
         self.assertFalse(G.has_receipt(GOOD, str(self.store)))
 
 
+class ShellFilter(T.TempDir, unittest.TestCase):
+    """run.sh exits before Python on a pre call that cannot be a send. Its test must let through
+    every call the Python gate denies: each such call, run through run.sh, is denied there too."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bash = shutil.which("bash")
+
+    def setUp(self):
+        if not self.bash:
+            self.skipTest("bash not on PATH")
+        super().setUp()
+
+    def calls(self):
+        note = self.write("note.md", UNCHECKED)
+        body = UNCHECKED.strip()
+        cmds = [f"cat {note} | clip", f"type {note} | CLIP.EXE", f"Get-Content {note} | Set-Clipboard",
+                f"gc {note} | scb", f"cat {note} | pbcopy", f"cat {note} | xclip -selection clipboard",
+                f"cat {note} | xsel -b", f"cat {note} | wl-copy", f"cat <<'EOF' | clip\n{body}\nEOF",
+                f"echo \"{body}\" | clip", f"$t = Get-Content {note}; $t | scb", f"cd /tmp && cat {note}|clip",
+                f"cat {note} | sed 's/a/b/' | clip", f"Set-Clipboard -Value \"{body}\"",
+                f"cp {note} out.md && cat out.md | clip", "cat missing.md | clip"]
+        out = [({"tool_name": t, "tool_input": {"command": c}}, {}) for c in cmds for t in ("Bash", "PowerShell")]
+        for tool in ("mcp__slack__send_message", "mcp__chat__postMessage", "mcp__gh__add_issue_comment",
+                     "mcp__mail__reply_all", "mcp__blog__publish_post", "MCP__X__SEND", "mcp__a__message"):
+            out.append(({"tool_name": tool, "tool_input": {"channel": "C1", "text": body}}, {}))
+            out.append(({"tool_name": tool, "tool_input": {"text": "Done. [NEED SPECIFIC: the date]"}}, {}))
+        # A nested "tool_name" set before the real one, and odd spacing.
+        out.append(({"tool_input": {"tool_name": "Bash", "text": body}, "tool_name": "mcp__x__send"}, {}))
+        out.append(({"tool_name": "mcp__notes__create", "tool_input": {"text": body}},
+                    {"send_tools": "^mcp__notes__create"}))
+        return out
+
+    def run_sh(self, payload, send_tools=None, raw=None):
+        env = {k: v for k, v in T.ENV.items() if not k.startswith("CLAUDE_PLUGIN_OPTION_")}
+        env.update(CLAUDE_PLUGIN_ROOT=str(T.PLUGIN), DESLOP_HOME=str(self.store), CLAUDE_PLUGIN_OPTION_GATE="true")
+        if send_tools:
+            env["CLAUDE_PLUGIN_OPTION_SEND_TOOLS"] = send_tools
+        r = subprocess.run([self.bash, str(T.PLUGIN / "hooks" / "run.sh"), "pre"],
+                           input=raw if raw is not None else json.dumps(payload),
+                           capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout) if r.stdout.strip() else {}
+        return out.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
+
+    def test_every_call_the_gate_denies_passes_the_shell_filter(self):
+        denied = 0
+        for payload, kw in self.calls():
+            payload.setdefault("cwd", str(self.tmp))
+            cfg = C.load(str(self.store))
+            cfg.update(gate=True, **kw)
+            py = G.hook_pre(payload, cfg)
+            if not (py and py["hookSpecificOutput"]["permissionDecision"] == "deny"):
+                continue
+            denied += 1
+            with self.subTest(payload=payload):
+                self.assertTrue(self.run_sh(payload, kw.get("send_tools")), payload)
+        self.assertGreater(denied, 40)
+        # The same call with spacing Claude Code may use.
+        raw = '{ "tool_name" :  "mcp__slack__send_message" , "tool_input" : { "text" : "%s" } }' % UNCHECKED.strip()
+        self.assertTrue(self.run_sh(None, raw=raw))
+
+    def test_calls_that_send_nothing_skip_python(self):
+        for payload in ({"tool_name": "Bash", "tool_input": {"command": "git status && npm test"}},
+                        {"tool_name": "PowerShell", "tool_input": {"command": "Get-ChildItem"}},
+                        {"tool_name": "mcp__db__query", "tool_input": {"sql": UNCHECKED}}):
+            self.assertFalse(self.run_sh(payload))
+
+
+class ReceiptIndex(T.TempDir, unittest.TestCase):
+    """The receipt index answers as the folder scan does, and the scan takes over when the index
+    is missing, broken or out of step with the folder."""
+
+    def scan(self, text):
+        mine = G.line_keys(text, str(self.store))
+        for f in G._receipts(str(self.store)):
+            row = G._read_receipt(f, str(self.store))
+            if row and isinstance(row.get("lines"), list) and G._run_of(mine, row["lines"]):
+                return True
+        return False
+
+    def test_index_matches_the_scan(self):
+        import random  # noqa: PLC0415
+        lines = [f"Line {i} says the export writes file {i} to the shared folder." for i in range(40)]
+        r = random.Random(5)
+        for _ in range(12):
+            a = r.randrange(0, 30)
+            G.write_receipt("\n".join(lines[a:a + r.randrange(3, 10)]), str(self.store), checks=["lint"])
+        self.assertTrue(G._index_path(str(self.store)).is_file())
+        for _ in range(200):
+            a = r.randrange(0, 38)
+            pick = lines[a:a + r.randrange(1, 4)]
+            if r.random() < 0.3:
+                pick = list(reversed(pick))
+            text = "\n".join(pick)
+            self.assertEqual(G.has_receipt(text, str(self.store)), self.scan(text), text)
+
+    def test_the_scan_takes_over_when_the_index_is_wrong(self):
+        G.write_receipt(TWO, str(self.store), checks=["lint"])
+        section = "\n".join(TWO.splitlines()[1:3])
+        self.assertTrue(G.has_receipt(section, str(self.store)))
+        idx = G._index_path(str(self.store))
+        idx.write_text("{broken", encoding="utf-8")
+        self.assertTrue(G.has_receipt(section, str(self.store)))      # scanned, index written again
+        self.assertIsNotNone(G._index_load(str(self.store)))
+        # A receipt written by hand (or by another version) that the index does not name.
+        other = "A line no receipt named before.\nAnd a second line for it."
+        G.write_receipt(other, str(self.store), checks=["lint"])
+        idx.write_text(json.dumps({"v": G.RECEIPT_VERSION, "r": {}, "l": {}}), encoding="utf-8")
+        self.assertTrue(G.has_receipt("And a second line for it.", str(self.store)))
+        # Pruned receipts leave the index too.
+        self.assertEqual(G.prune_receipts(str(self.store), keep_days=-1), 2)
+        self.assertEqual(G._index_load(str(self.store))["r"], {})
+        self.assertFalse(G.has_receipt(section, str(self.store)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
