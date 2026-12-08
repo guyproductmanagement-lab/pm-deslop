@@ -288,6 +288,22 @@ The export runs every night at two. The import runs every hour on the hour. The 
 [GOOD even-length]
 The export runs every night at two, after the backup job finishes and the disk check passes. Then the import. The report goes out each Monday morning. The audit log rolls over every week. Done.
 
+;; --------------------------------------------------------------------------- reply comments
+
+[BAD comment-template]
+Love how you framed the onboarding drop-off. Teams that fix it see 30% better retention. One thing I'm missing is the pricing side. Curious how you'd handle that?
+
+[BAD comment-template]
+Great breakdown of the migration plan! One thing I'd add is a rollback step. What's your take on doing it per region?
+
+;; two parts only, and a fact only this writer has: a real reply, not the template
+[GOOD comment-template]
+Love how you framed the onboarding drop-off. We cut step 3 at our shop in May and signups went from 410 to 520 a week. Did you test the email step too?
+
+;; three parts, far apart in a long note: no reply template
+[GOOD comment-template]
+Great breakdown of the migration plan. The export runs every night at two, after the backup job finishes and the disk check passes, and the import runs hourly. Last quarter it failed 3% of the time, mostly on the Paris shard. The report goes out each Monday morning to the finance team and the two regional leads. The audit log rolls over every week and the cache clears itself every day. We moved the Paris shard to the new cluster on 12 May and the failures stopped. The rollback plan lives in the runbook under section four, with the owner and the on-call rota. Berlin and Madrid move next, in that order, once the disk check passes on both. The board wants a date by the end of June, and legal wants the data residency note signed before Berlin moves, because the German contract names the old cluster by its hostname. Should we ask the infra team for one now?
+
 ;; --------------------------------------------------------------------------- after a link
 
 [BAD chatbot-closer]

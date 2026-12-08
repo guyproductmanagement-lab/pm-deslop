@@ -620,6 +620,56 @@ def find_even_length(text, masked, opts):
                              "vary the rhythm")
 
 
+# The stock reply comment (Tejas Kumar, "Please Stop the Slop", 2026): praise for one detail, a
+# round number, "one thing I'm missing", then a neat closing question. Each part alone is ordinary;
+# three of the four in one short reply is the template. Long texts are skipped: there the parts
+# are far apart and mean nothing together.
+COMMENT_MAX_WORDS = 150
+COMMENT_MIN_SIGNALS = 3
+_PRAISE = re.compile(
+    r"(?i)^\W*(?:(?:really |absolutely |totally |just )?(?:love|loved|like|liked|enjoyed|appreciate|"
+    r"appreciated)\b (?:how|the|this|that|your|seeing)\b|"
+    r"(?:what a |such a |a |this is a |this is (?:such|so) a? ?)?(?:great|fantastic|excellent|brilliant|"
+    r"amazing|insightful|interesting|fascinating|spot[- ]on|solid|smart|sharp|thoughtful|powerful)\b"
+    r"[^.!?\n]{0,40}?\b(?:post|point|take|piece|read|breakdown|framing|write-?up|thread|share|"
+    r"article|insight|perspective|reminder|summary)s?\b|"
+    r"this is (?:so |such )?(?:spot[- ]on|exactly (?:it|right)|gold|so true|so good)|"
+    r"(?:the|your) (?:part|bit|point|line|section) (?:about|on|where)\b[^.!?\n]{0,60}?"
+    r"\b(?:really|hit|stood out|resonat|nailed|landed))")
+_STAT = re.compile(r"(?i)\b\d{1,3}(?:\.\d+)?\s?(?:%|percent\b)|\b\d{1,3}(?:\.\d+)?x\b|"
+                   r"\b\d+ (?:out of|in) \d+\b")
+_MISSING = re.compile(
+    r"(?i)\b(?:one thing (?:i'?m|i am|i'?d|i would|that'?s|i think|i feel|i keep)\b[^.!?\n]{0,30}?"
+    r"(?:missing|add|push(?:ing)? back|wonder|question)|the missing piece|what'?s missing|"
+    r"the (?:only|one) (?:thing|piece) i'?d add|i'?d (?:add|push back on) one thing)")
+_CLOSING_Q = re.compile(r"(?i)^\W*(?:curious (?:how|what|whether|if|to)|would love to (?:hear|know)|"
+                        r"keen to hear|wondering (?:how|what|whether|if)|what'?s your take)\b")
+
+
+def find_comment_template(text, masked, opts):
+    """A short reply built from the stock comment parts. Swap test: would it read just as well
+    under someone else's post?"""
+    body = masked.strip(MASK + " \t\n")
+    if not body or words(body) > COMMENT_MAX_WORDS:
+        return
+    sents = [s.strip() for s in split_sentences(" ".join(body.split())) if s.strip(MASK + " ")]
+    if not sents:
+        return
+    found = []
+    if _PRAISE.search(sents[0]):
+        found.append("praise for one detail")
+    if _STAT.search(body):
+        found.append("a round number")
+    if _MISSING.search(body):
+        found.append('"one thing I\'m missing"')
+    if sents[-1].rstrip(MASK + " \"')").endswith("?") or _CLOSING_Q.search(sents[-1]):
+        found.append("a neat closing question")
+    if len(found) >= COMMENT_MIN_SIGNALS:
+        first = next(i for i, ln in enumerate(masked.split("\n"), 1) if ln.strip(MASK + " \t"))
+        yield first, 1, ("stock comment: " + ", ".join(found) +
+                         "; swap test: would it fit under anyone's post? Say what only you would say")
+
+
 STRUCT_RULES = [
     Rule("long-sentence", "length", "warning", "sentence too long", finder=find_long_sentences),
     # The bullet-style rules are one house style, not signs of AI text: off unless a rules file
@@ -638,6 +688,8 @@ STRUCT_RULES = [
     Rule("spaced-hyphen", "punctuation", "warning", "spaced hyphen as a dash", finder=find_spaced_hyphen),
     Rule("same-start", "rhythm", "warning", "sentences that open on one word", finder=find_same_start),
     Rule("even-length", "rhythm", "warning", "sentences of one length", finder=find_even_length),
+    Rule("comment-template", "structure", "warning", "stock reply comment",
+         finder=find_comment_template),
 ]
 STRUCT_NAMES = {r.name for r in STRUCT_RULES}
 

@@ -17,7 +17,7 @@ The tool is `${CLAUDE_PLUGIN_ROOT}/scripts/deslop.py` (Python 3.10+, standard li
    - Leave words inside double quotes and `>` blockquotes as they are
    - For `vague-quantifier`, `vague-subject` and `weasel`, get the real count or source. If you do not have it, write `[NEED SPECIFIC: what is missing]` and list it for the user. Never invent one
    - For `long-sentence` and `long-bullet`, split at the joint; do not cut content to get under the limit
-5. Tighten: the fewest words that keep the meaning. Split, merge and drop restated subjects. Every line must make sense on its own to the reader.
+5. Tighten: the fewest words that keep the meaning. Split, merge and drop restated subjects. Every line must make sense on its own to the reader. Cut hard: the reader must never spend more effort on the text than it took to write. For a reply or comment, run the swap test: if a line would read just as well under someone else's post, cut it or replace it with what only this writer knows.
 6. Run the check, naming every file the facts come from:
 
    ```bash
