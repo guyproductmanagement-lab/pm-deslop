@@ -1,13 +1,13 @@
 {
-  "name": "deslop",
-  "description": "deslop: cut AI voice from text, check a rewrite's facts, learn from your corrections, and gate sends on a passing receipt. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed.",
+  "name": "pm-deslop",
+  "description": "pm-deslop: cut AI voice from text, check a rewrite's facts, learn from your corrections, and gate sends on a passing receipt. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed.",
   "owner": {
     "name": "guyproductmanagement-lab"
   },
   "plugins": [
     {
-      "name": "deslop",
-      "source": "./plugins/deslop",
+      "name": "pm-deslop",
+      "source": "./plugins/pm-deslop",
       "description": "Lint, score and fix AI voice in prose, check a rewrite's facts, learn from your corrections, and gate sends on a receipt. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed."
     }
   ]

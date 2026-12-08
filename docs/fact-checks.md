@@ -1,6 +1,6 @@
 # What the fact checks read
 
-deslop's two fact checks, `verify` (the cut keeps every fact) and `facts` (the rewrite adds none), and `check`, which runs both, read the facts below. This page lists what they read, what blocks the receipt, what is only flagged for a human, the known false alarms and the known gaps. The [README](../README.md) has the short version.
+pm-deslop's two fact checks, `verify` (the cut keeps every fact) and `facts` (the rewrite adds none), and `check`, which runs both, read the facts below. This page lists what they read, what blocks the receipt, what is only flagged for a human, the known false alarms and the known gaps. The [README](../README.md) has the short version.
 
 The fact checks compare tokens, not meaning. They see:
 

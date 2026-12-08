@@ -1,9 +1,9 @@
-# deslop
+# pm-deslop
 
-[![CI](https://github.com/guyproductmanagement-lab/deslop/actions/workflows/ci.yml/badge.svg)](https://github.com/guyproductmanagement-lab/deslop/actions/workflows/ci.yml)
+[![CI](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml/badge.svg)](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-deslop cuts AI voice from text and checks the rewrite's facts. The receipt proves every fact is still there and nothing new was invented; moved values are flagged for a human, best effort, with the known gaps listed. A fact is a number with its sign, unit, bound and rate, or a name, date, id, version, link, path or quote. It reads words, not meaning; [docs/fact-checks.md](docs/fact-checks.md) lists the known gaps. A send gate holds the text until that exact text has a receipt.
+pm-deslop strips the AI voice from your text and proves the rewrite kept every number, name, date and link, and added none. It learns from your corrections, and it can hold a message back until it passes. It reads words, not meaning; [docs/fact-checks.md](docs/fact-checks.md) lists the known gaps.
 
 ## Example
 
@@ -56,14 +56,14 @@ facts: CLEAN: every number, date, name, quote and id read in after.md is in one 
 NO RECEIPT: fix what is listed above, then run check again.
 ```
 
-The support notes say three customers asked. With "Three customers asked for it." in place of the gap, check passes and writes the receipt. Write "Five customers" instead, and check refuses: `facts: NEW ... number "Five"`. The files are in [plugins/deslop/examples](plugins/deslop/examples).
+The support notes say three customers asked. With "Three customers asked for it." in place of the gap, check passes and writes the receipt. Write "Five customers" instead, and check refuses: `facts: NEW ... number "Five"`. The files are in [plugins/pm-deslop/examples](plugins/pm-deslop/examples).
 
 ## Quickstart
 
 Install the Claude Code plugin (Claude Code 2.1.292 or later):
 
 ```bash
-claude plugin install deslop --marketplace guyproductmanagement-lab/deslop
+claude plugin install pm-deslop --marketplace guyproductmanagement-lab/pm-deslop
 ```
 
 Or try the CLI with no install.
@@ -71,15 +71,15 @@ Or try the CLI with no install.
 Clone the repo, then, with Python 3.10 or later (`python3` on macOS and Linux, `py -3` on Windows), score the sample draft that ships with it:
 
 ```bash
-git clone https://github.com/guyproductmanagement-lab/deslop && cd deslop
-python3 plugins/deslop/scripts/deslop.py score plugins/deslop/examples/before.md     # macOS, Linux
-py -3 plugins/deslop/scripts/deslop.py score plugins/deslop/examples/before.md       # Windows
+git clone https://github.com/guyproductmanagement-lab/pm-deslop && cd pm-deslop
+python3 plugins/pm-deslop/scripts/deslop.py score plugins/pm-deslop/examples/before.md     # macOS, Linux
+py -3 plugins/pm-deslop/scripts/deslop.py score plugins/pm-deslop/examples/before.md       # Windows
 ```
 
 Then check the sample rewrite against the draft and the notes its facts come from:
 
 ```bash
-cd plugins/deslop/examples
+cd plugins/pm-deslop/examples
 python3 ../scripts/deslop.py check after-final.md --before before.md --source ticket-notes.md     # macOS, Linux
 py -3 ../scripts/deslop.py check after-final.md --before before.md --source ticket-notes.md       # Windows
 ```
@@ -90,7 +90,7 @@ On your own text, run the same commands with your file in place of `before.md`, 
 
 ## What it does
 
-deslop lints and scores prose, fixes the word swaps that cannot change meaning, and checks the rewrite's facts. It learns from your corrections and forgets the rules that stop earning their place. As a Claude Code plugin, it can also refuse to let a text leave the session until that exact text has passed. It is one folder of Python with no dependencies, so it runs alone as a CLI too.
+pm-deslop lints and scores prose, fixes the word swaps that cannot change meaning, and checks the rewrite's facts. It learns from your corrections and forgets the rules that stop earning their place. As a Claude Code plugin, it can also refuse to let a text leave the session until that exact text has passed. It is one folder of Python with no dependencies, so it runs alone as a CLI too.
 
 What sets it apart from a banlist:
 
@@ -121,12 +121,12 @@ What is never checked or changed: fenced code, YAML front matter, inline code, l
 ### As a Claude Code plugin
 
 ```bash
-claude plugin install deslop --marketplace guyproductmanagement-lab/deslop
+claude plugin install pm-deslop --marketplace guyproductmanagement-lab/pm-deslop
 ```
 
-From a local clone or a fork, give the folder instead. Inside the clone, where the steps above leave you: `claude plugin install deslop --marketplace ./`. From anywhere else, the clone's path works too, relative or absolute.
+From a local clone or a fork, give the folder instead. Inside the clone, where the steps above leave you: `claude plugin install pm-deslop --marketplace ./`. From anywhere else, the clone's path works too, relative or absolute.
 
-Inside a session, `/plugin marketplace add guyproductmanagement-lab/deslop` and `/plugin install deslop@deslop` do the same. The plugin adds the `/deslop` skill and four hooks: `post`, `pre` and `stop` do nothing until you turn on `lint_hook` or `gate`, and `session` speaks only when a major rule waits for your answer (see Major rules).
+Inside a session, `/plugin marketplace add guyproductmanagement-lab/pm-deslop` and `/plugin install pm-deslop@pm-deslop` do the same. The plugin adds the `/deslop` skill and four hooks: `post`, `pre` and `stop` do nothing until you turn on `lint_hook` or `gate`, and `session` speaks only when a major rule waits for your answer (see Major rules).
 
 Install may print "10 userConfig options not yet set". That is expected and safe to ignore: every option has a default, and the `post`, `pre` and `stop` hooks stay off until you turn them on. A hook that denies a send names the full path of `deslop.py` in the plugin folder, so you can run `check` without a clone.
 
@@ -135,8 +135,8 @@ Install may print "10 userConfig options not yet set". That is expected and safe
 Clone the repo and run the script with Python 3.10 or later. It needs nothing else.
 
 ```bash
-python3 plugins/deslop/scripts/deslop.py draft.md     # macOS, Linux
-py -3 plugins/deslop/scripts/deslop.py draft.md       # Windows
+python3 plugins/pm-deslop/scripts/deslop.py draft.md     # macOS, Linux
+py -3 plugins/pm-deslop/scripts/deslop.py draft.md       # Windows
 ```
 
 On Windows, `python3` is often a Microsoft Store stub that prints "Python was not found"; `py -3` is the Python launcher that the python.org installer adds. Below, `deslop.py` means either command.
@@ -144,11 +144,11 @@ On Windows, `python3` is often a Microsoft Store stub that prints "Python was no
 ### Uninstall
 
 ```bash
-claude plugin uninstall deslop@deslop
-claude plugin marketplace remove deslop
+claude plugin uninstall pm-deslop@pm-deslop
+claude plugin marketplace remove pm-deslop
 ```
 
-deslop keeps its receipts, salt, corrections, learned rules and accepted text in `~/.deslop/` (or your `DESLOP_HOME`); delete that folder to remove them too. The CLI needs no uninstall: delete the clone.
+pm-deslop keeps its receipts, salt, corrections, learned rules and accepted text in `~/.deslop/` (or your `DESLOP_HOME`); delete that folder to remove them too. The CLI needs no uninstall: delete the clone.
 
 ## Commands
 
@@ -182,7 +182,7 @@ For CI or a pre-commit hook, `deslop.py score --pass-mark 85 docs/*.md` exits 1 
 
 ## Rules
 
-The default rules are in [plugins/deslop/rules/default.json](plugins/deslop/rules/default.json), each with a reason and examples that the tests run. Most are traced to the categories on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) page. That page warns that these are tendencies, not proof, so most rules are warnings.
+The default rules are in [plugins/pm-deslop/rules/default.json](plugins/pm-deslop/rules/default.json), each with a reason and examples that the tests run. Most are traced to the categories on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing) page. That page warns that these are tendencies, not proof, so most rules are warnings.
 
 | Rule | Level | Fixes | Catches |
 | --- | --- | --- | --- |
@@ -246,7 +246,7 @@ The default rules are in [plugins/deslop/rules/default.json](plugins/deslop/rule
 
 Errors cost 10 points and warnings cost three. Four light rules cost one point: `intensifier`, `vague-quantifier`, `vague-subject` and, when on, `compound-bullet`. The cost is spread over the text, with 100 words as the floor: one error in a 100-word note costs 10 points, and in 1,000 words it costs 1.
 
-An error blocks a send, so an error rule must not fire on ordinary human writing. Phrases people also write ("Let me know if you have any questions", "I'd be happy to review it", "As an AI researcher", "That was a great question from the CFO") are warnings or do not match. [tests/human-prose.txt](plugins/deslop/tests/human-prose.txt) holds 51 such sentences, and the tests fail if any raises an error.
+An error blocks a send, so an error rule must not fire on ordinary human writing. Phrases people also write ("Let me know if you have any questions", "I'd be happy to review it", "As an AI researcher", "That was a great question from the CFO") are warnings or do not match. [tests/human-prose.txt](plugins/pm-deslop/tests/human-prose.txt) holds 51 such sentences, and the tests fail if any raises an error.
 
 Rules match curly apostrophes as straight ones, so "Let’s delve" pasted from a chat window is caught like "Let's delve".
 
@@ -264,7 +264,7 @@ To turn all of that on, add one line to `~/.deslop/config.json`:
 {"presets": ["strict"]}
 ```
 
-The strict preset, [rules/presets/strict.json](plugins/deslop/rules/presets/strict.json), turns on the four bullet rules and the broad AI-tell rules. It flags each triple, "rather than", Title Case heading and rule line, not only repeated ones, and makes two em dashes an error. That also makes `em-dash` a major rule (see Major rules). To pick single rules instead, put one line per rule in `~/.deslop/rules.json`:
+The strict preset, [rules/presets/strict.json](plugins/pm-deslop/rules/presets/strict.json), turns on the four bullet rules and the broad AI-tell rules. It flags each triple, "rather than", Title Case heading and rule line, not only repeated ones, and makes two em dashes an error. That also makes `em-dash` a major rule (see Major rules). To pick single rules instead, put one line per rule in `~/.deslop/rules.json`:
 
 ```json
 {"rules": [{"name": "compound-bullet", "enabled": true}, {"name": "em-dash", "level": "error"}]}
@@ -274,7 +274,7 @@ The strict preset, [rules/presets/strict.json](plugins/deslop/rules/presets/stri
 
 ### Your own rules
 
-Put rules in `~/.deslop/rules.json`, or name more files in `rules_files` in the config, or pass `--rules FILE`. An entry with a new name adds a rule. An entry with an existing name changes it: fields replace, `terms` merge (a term set to `null` is removed), and `"enabled": false` switches it off. [examples/rules.json](plugins/deslop/examples/rules.json):
+Put rules in `~/.deslop/rules.json`, or name more files in `rules_files` in the config, or pass `--rules FILE`. An entry with a new name adds a rule. An entry with an existing name changes it: fields replace, `terms` merge (a term set to `null` is removed), and `"enabled": false` switches it off. [examples/rules.json](plugins/pm-deslop/examples/rules.json):
 
 ```json
 {
@@ -294,7 +294,7 @@ A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `
 
 ## Config
 
-`~/.deslop/config.json` (move the folder with `DESLOP_HOME`, or point at another file with `DESLOP_CONFIG`). Every key is optional. [examples/config.json](plugins/deslop/examples/config.json) has a full one.
+`~/.deslop/config.json` (move the folder with `DESLOP_HOME`, or point at another file with `DESLOP_CONFIG`). Every key is optional. [examples/config.json](plugins/pm-deslop/examples/config.json) has a full one.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -313,9 +313,9 @@ A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `
 | `receipt_days` | `30` | Receipts older than this are removed when a new one is written, at most once a day |
 | `gate`, `lint_hook`, `send_tools`, `gate_paths`, `min_words`, `stop_blocks`, `extensions` | | Hook settings, below |
 
-In Claude Code, set the plugin options in `/config` or under `pluginConfigs["deslop@deslop"].options` in `settings.json`.
+In Claude Code, set the plugin options in `/config` or under `pluginConfigs["pm-deslop@pm-deslop"].options` in `settings.json`.
 
-How plugin options and `config.json` combine: Claude Code hands options to the hooks as `CLAUDE_PLUGIN_OPTION_<KEY>`. An option at its default never overrides `config.json`: deslop ignores an option whose value equals its default, and `config.json` decides that key. An option you set to anything else wins over `config.json`. To turn off what `config.json` turns on, change `config.json`.
+How plugin options and `config.json` combine: Claude Code hands options to the hooks as `CLAUDE_PLUGIN_OPTION_<KEY>`. An option at its default never overrides `config.json`: pm-deslop ignores an option whose value equals its default, and `config.json` decides that key. An option you set to anything else wins over `config.json`. To turn off what `config.json` turns on, change `config.json`.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -355,7 +355,7 @@ The hooks read Claude Code's hook JSON on stdin. To see the gate work, feed `hoo
 
 ```bash
 echo '{"tool_name": "mcp__chat__send_message", "tool_input": {"text": "The nightly export now writes one file per table to the shared folder, and the finance team reads it each morning."}}' \
-  | CLAUDE_PLUGIN_OPTION_GATE=true bash plugins/deslop/hooks/run.sh pre
+  | CLAUDE_PLUGIN_OPTION_GATE=true bash plugins/pm-deslop/hooks/run.sh pre
 ```
 
 It prints a `"permissionDecision": "deny"` JSON line: the text has no receipt. Save the same text to `msg.md`, run `deslop.py check msg.md`, and run the command again: it prints nothing, which allows the send. The other events take `post` (a `Write` payload with `tool_input.file_path`), `stop` (a payload with `session_id`) and `session`. Set `DESLOP_HOME` to a scratch folder to keep the receipts out of `~/.deslop`.
@@ -393,7 +393,7 @@ How a correction becomes a rule:
 - A phrase is 4 words at most
 - It is not mostly stopwords: "so you can" is refused, since it would fire on ordinary writing
 - A single word must be 4 letters or more
-- A phrase whose only content word is a frequent English word ([rules/common-words.txt](plugins/deslop/rules/common-words.txt)), in any form, is refused: "use", "uses", "we use" or "the team"; give the phrase it sits in. Filler words people ban on purpose ("actually", "just", "honestly") are exempt, and two content words ("make sure", "moving forward") are specific enough
+- A phrase whose only content word is a frequent English word ([rules/common-words.txt](plugins/pm-deslop/rules/common-words.txt)), in any form, is refused: "use", "uses", "we use" or "the team"; give the phrase it sits in. Filler words people ban on purpose ("actually", "just", "honestly") are exempt, and two content words ("make sure", "moving forward") are specific enough
 - One correction makes a warning; a second with different words makes it an error
 - A correction that states a rule is an error at once: `--rule`, or a quote with "never", "always", "stop using", "stop writing", "no more", "don't use" or "banned"
 - A cut found by `learn diff` counts once two separate kept texts make it: two make a warning, and a third makes it an error. One kept text alone never makes a rule
@@ -420,7 +420,7 @@ A major rule never retires on its own. Major means:
 - Any rule, default or learned, that a rules file marks `"major": true`, such as `{"name": "learned:touch-base", "major": true}`
 - `"major": false` in a rules file takes a default rule out
 
-When a major rule meets the retirement bar, deslop records a proposal instead: the rule, its overrides and hits, the window and the date it was first proposed. A second proposal for the same rule updates the first. A rule that falls below the bar drops out.
+When a major rule meets the retirement bar, pm-deslop records a proposal instead: the rule, its overrides and hits, the window and the date it was first proposed. A second proposal for the same rule updates the first. A rule that falls below the bar drops out.
 
 While a proposal waits, you hear about it:
 
@@ -445,7 +445,7 @@ BasedOnStyles = Deslop
 
 ## Trust
 
-- deslop reads the files you name, plus what a hook hands it: the file Claude just wrote, or the input of a send
+- pm-deslop reads the files you name, plus what a hook hands it: the file Claude just wrote, or the input of a send
 - It writes only the files you pass to `fix` and its own folder, `~/.deslop/`; it writes no `__pycache__` beside its own scripts. A hook keeps compiled code in `~/.deslop/pycache/` (when that folder exists), so each hook skips compiling: its own scripts and the Python standard library modules it loads, since Python's cache folder setting covers the whole process; delete the folder at any time. On Windows, when only the `py` launcher finds Python, the hook keeps that Python's path in `python-path` in that folder (`~/.deslop/python-path`, or under `DESLOP_HOME`), once the folder exists, and later hooks run the Python that file names, so they skip the launcher. The hook runs that path only when it names a file called `python`, `python3` or `python3.N` (with `.exe` or not); any other path is not run, and the launcher is asked again
 - The `pre` hook reads the tool call in bash first and starts Python only for a call that could be a send: a command that names a clipboard command, or a tool whose name holds a send word (any tool but Bash and PowerShell when you change `send_tools`). A call with a `\u` escape or a letter outside plain ASCII, or one over 16 MiB, always goes to Python
 - The hook script reads the gate and lint options the way the Python code does: the same config file, the same home folder (`USERPROFILE` on Windows, `HOME` elsewhere) and any spelling of on (`true`, `"true"`, `1`, `"yes"`, `"on"`). When it cannot tell, it starts Python, which decides
@@ -457,19 +457,19 @@ BasedOnStyles = Deslop
 ## Tests
 
 ```bash
-python3 -B -I plugins/deslop/tests/run.py                       # macOS, Linux: about 15 s
-py -3 -B -I plugins/deslop/tests/run.py                         # Windows
-DESLOP_FULL_TESTS=1 python3 -B -I plugins/deslop/tests/run.py   # the full run CI does: about 40 s
+python3 -B -I plugins/pm-deslop/tests/run.py                       # macOS, Linux: about 15 s
+py -3 -B -I plugins/pm-deslop/tests/run.py                         # Windows
+DESLOP_FULL_TESTS=1 python3 -B -I plugins/pm-deslop/tests/run.py   # the full run CI does: about 40 s
 claude plugin validate --strict .
-claude plugin validate --strict plugins/deslop
+claude plugin validate --strict plugins/pm-deslop
 ```
 
-The default run keeps a sample of the heavy end-to-end checks; the full run does every one of them. Times are for an 8-core desktop. See [plugins/deslop/tests/README.md](plugins/deslop/tests/README.md) for what they cover.
+The default run keeps a sample of the heavy end-to-end checks; the full run does every one of them. Times are for an 8-core desktop. See [plugins/pm-deslop/tests/README.md](plugins/pm-deslop/tests/README.md) for what they cover.
 
 ## Credits
 
 - [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing): the taxonomy most rules trace to
-- [Vale](https://github.com/vale-cli/vale): the style format deslop exports to
+- [Vale](https://github.com/vale-cli/vale): the style format pm-deslop exports to
 - [slop-guard](https://github.com/eric-tramel/slop-guard) and [Zero Slop](https://github.com/manavmishra/ZeroSlop): their 0 to 100 scores with a threshold set the bar this meets
 
 ## License

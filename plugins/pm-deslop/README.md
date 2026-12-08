@@ -1,9 +1,9 @@
-# deslop (plugin)
+# pm-deslop (plugin)
 
-The Claude Code plugin for deslop: the `/deslop` skill, the `deslop.py` CLI, three opt-in hooks (`post`, `pre`, `stop`) and a fourth, `session`, that speaks only when a major rule waits for your answer.
+The Claude Code plugin for pm-deslop: the `/deslop` skill, the `deslop.py` CLI, three opt-in hooks (`post`, `pre`, `stop`) and a fourth, `session`, that speaks only when a major rule waits for your answer.
 
 ```bash
-claude plugin install deslop --marketplace guyproductmanagement-lab/deslop
+claude plugin install pm-deslop --marketplace guyproductmanagement-lab/pm-deslop
 ```
 
 The full guide is the [repo README](../../README.md): what it does, the pipeline, install, config, the gate and the learning loop.

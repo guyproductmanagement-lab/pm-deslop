@@ -1,9 +1,9 @@
 """Run every test, spread over a few Python processes. From the repo root:
 
-    python3 -B -I plugins/deslop/tests/run.py                       # the default run
-    DESLOP_FULL_TESTS=1 python3 -B -I plugins/deslop/tests/run.py   # the full run, as CI does
+    python3 -B -I plugins/pm-deslop/tests/run.py                       # the default run
+    DESLOP_FULL_TESTS=1 python3 -B -I plugins/pm-deslop/tests/run.py   # the full run, as CI does
 
-The same tests as "python3 -B -I -m unittest discover -s plugins/deslop/tests -t plugins/deslop/tests",
+The same tests as "python3 -B -I -m unittest discover -s plugins/pm-deslop/tests -t plugins/pm-deslop/tests",
 which still works and runs them one after another. DESLOP_TEST_WORKERS sets how many processes
 (default: 4, or half the CPUs if fewer). Names after the command run only those tests, for example
 run.py test_lint test_facts.Speed.

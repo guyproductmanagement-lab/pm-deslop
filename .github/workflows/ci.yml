@@ -26,7 +26,7 @@ jobs:
         shell: bash
         env:
           DESLOP_FULL_TESTS: "1"
-        run: python -B -I plugins/deslop/tests/run.py
+        run: python -B -I plugins/pm-deslop/tests/run.py
 
   validate:
     runs-on: ubuntu-latest
@@ -45,4 +45,4 @@ jobs:
       - name: Validate the marketplace and the plugin
         run: |
           claude plugin validate --strict .
-          claude plugin validate --strict plugins/deslop
+          claude plugin validate --strict plugins/pm-deslop
