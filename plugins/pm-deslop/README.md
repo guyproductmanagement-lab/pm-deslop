@@ -6,7 +6,7 @@ The Claude Code plugin for pm-deslop: the `/deslop` skill, the `deslop.py` CLI, 
 claude plugin install pm-deslop --marketplace guyproductmanagement-lab/pm-deslop
 ```
 
-The full guide is the [repo README](../../README.md): what it does, the pipeline, install, config, the gate and the learning loop.
+The short guide is the [repo README](../../README.md). The [docs](../../docs/how-it-works.md) hold the full one: what it does, the pipeline, install, config, the gate and the learning loop.
 
 | Path | What it holds |
 | --- | --- |

@@ -401,11 +401,13 @@ class Defaults(T.TempDir, unittest.TestCase):
                 self.assertEqual(fired(text), set())
 
     def test_ordinary_docs_raise_no_error_and_little_noise(self):
-        readme = (T.PLUGIN.parent.parent / "README.md").read_text(encoding="utf-8")
-        found = L.lint(readme)
-        self.assertEqual([f for f in found if f["level"] == "error"
-                          and f["rule"] not in ("chatbot-opener", "chatbot-closer", "scene-opener", "placeholder")], [])
-        self.assertEqual({f["rule"] for f in found} & self.OPT_IN, set())
+        root = T.PLUGIN.parent.parent
+        for path in [root / "README.md", *sorted((root / "docs").glob("*.md"))]:
+            with self.subTest(doc=path.name):
+                found = L.lint(path.read_text(encoding="utf-8"))
+                self.assertEqual([f for f in found if f["level"] == "error"
+                                  and f["rule"] not in ("chatbot-opener", "chatbot-closer", "scene-opener", "placeholder")], [])
+                self.assertEqual({f["rule"] for f in found} & self.OPT_IN, set())
 
 
 class Vale(T.TempDir, unittest.TestCase):
