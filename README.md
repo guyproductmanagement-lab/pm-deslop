@@ -3,7 +3,7 @@
 [![CI](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml/badge.svg)](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-pm-deslop strips the AI voice from your text and proves the rewrite kept every number, name, date and link, and added none. It learns from your corrections, and it can hold a message back until it passes. It reads words, not meaning; [docs/fact-checks.md](docs/fact-checks.md) lists the known gaps.
+pm-deslop strips the AI voice from your text and catches hallucinations: any number, name, date or link the rewrite dropped or made up. It learns from your corrections, and it can hold a message back until it passes. It reads words, not meaning; [docs/fact-checks.md](docs/fact-checks.md) lists the known gaps.
 
 ## Example
 
