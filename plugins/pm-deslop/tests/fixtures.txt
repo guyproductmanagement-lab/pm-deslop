@@ -288,6 +288,15 @@ The export runs every night at two. The import runs every hour on the hour. The 
 [GOOD even-length]
 The export runs every night at two, after the backup job finishes and the disk check passes. Then the import. The report goes out each Monday morning. The audit log rolls over every week. Done.
 
+;; --------------------------------------------------------------------------- length for what it says
+
+[BAD thin-text]
+We have been thinking a lot about how the team works together and how we can make things better for everyone involved. There are many moving parts, and it is important that we take the time to reflect on what is working and what is not. Over the past few weeks we have heard a range of views, and they all have merit in their own way. Going forward, we want to make sure that everyone feels heard and that the decisions we make reflect the needs of the whole group. This will take some time, and it will not always be easy, but we believe it is the right thing to do. We will keep sharing updates as things develop, and we would welcome any thoughts you might have along the way.
+
+;; as long, but every line carries a number, a name or a date
+[GOOD thin-text]
+The March export failed on 3 of 12 nights, all on the Paris shard. Dana Levi traced it to the backup job on db-07, which ran past 02:00 and locked the orders table. We moved the backup to 23:30 on 4 April and the export has run clean for 19 nights since. Berlin and Madrid share the same backup window, so Omer Katz will move both on 22 April, after the quarter close. The runbook in Confluence now names the owner for each shard and the rollback, a restore from the 23:30 snapshot that takes about 40 minutes. If Madrid fails again, page the data on-call before 06:00 so the finance report for Ruth Amit still ships at 09:00 on Monday.
+
 ;; --------------------------------------------------------------------------- reply comments
 
 [BAD comment-template]

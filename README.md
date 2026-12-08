@@ -251,6 +251,7 @@ The default rules are in [plugins/pm-deslop/rules/default.json](plugins/pm-deslo
 | `same-start` | warning | | three sentences in a row that open on one word |
 | `even-length` | warning | | five or more sentences of nearly one length |
 | `comment-template` | warning | | a reply of 150 words or fewer with three of: praise for one detail to open, a percent or "3x", "one thing I'm missing", a closing question; the swap test: would it fit under anyone's post? |
+| `thin-text` | warning | | 120 words or more carrying fewer than 2 facts (numbers, names, dates, ids) per 100 words: the reader works harder than the writer did |
 | `names` | warning, once you add name sets | | one thing called by two names (your name sets); `rules` lists it under its own heading until then |
 | `learned:<phrase>` | either | | phrases you corrected |
 

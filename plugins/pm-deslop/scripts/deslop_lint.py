@@ -670,6 +670,29 @@ def find_comment_template(text, masked, opts):
                          "; swap test: would it fit under anyone's post? Say what only you would say")
 
 
+# The slop test from the Slop Manifesto (AIE Code Summit, 2026): less effort to write than to read.
+# Facts (numbers, names, dates, ids) are what a reader came for; a long text with few of them makes
+# the reader dig. Short notes are skipped: a 60-word reply needs no fact count.
+THIN_MIN_WORDS = 120
+THIN_FACTS_PER_100 = 2.0
+
+
+def find_thin_text(text, masked, opts):
+    """A long text that carries few facts for its length."""
+    prose = "\n".join(line for line in masked.split("\n") if not HEADING.match(line))
+    n = words(prose)
+    if n < THIN_MIN_WORDS:
+        return
+    facts = set()
+    for s in split_sentences(" ".join(prose.split())):
+        facts |= fact_tokens(s)
+    if len(facts) * 100 / n < THIN_FACTS_PER_100:
+        first = next(i for i, ln in enumerate(masked.split("\n"), 1) if ln.strip(MASK + " \t"))
+        keep = max(len(facts) * 100 // 4, 30)
+        yield first, 1, (f"{n} words carry {len(facts)} facts; the reader works harder than the "
+                         f"writer did. Cut toward {keep} words, or add the numbers and names")
+
+
 STRUCT_RULES = [
     Rule("long-sentence", "length", "warning", "sentence too long", finder=find_long_sentences),
     # The bullet-style rules are one house style, not signs of AI text: off unless a rules file
@@ -690,6 +713,7 @@ STRUCT_RULES = [
     Rule("even-length", "rhythm", "warning", "sentences of one length", finder=find_even_length),
     Rule("comment-template", "structure", "warning", "stock reply comment",
          finder=find_comment_template),
+    Rule("thin-text", "length", "warning", "long for what it says", finder=find_thin_text),
 ]
 STRUCT_NAMES = {r.name for r in STRUCT_RULES}
 
