@@ -11,7 +11,7 @@ A moved value is flagged for a human, never blocks; docs/fact-checks.md lists wh
   deslop.py check FILE                  every check; writes a receipt when all pass
   deslop.py receipt FILE                does this exact text have a receipt?
   deslop.py rules [--json]              every rule, its level and whether it fixes
-  deslop.py vale OUT_DIR [--learned]    export the phrase rules as a Vale style
+  deslop.py vale OUT_DIR [--style NAME] [--learned]  export the phrase rules as a Vale style
   deslop.py learn ...                   the learn loop (deslop.py learn --help)
   deslop.py hook post|pre|stop|session  Claude Code hook bodies (hook JSON on stdin)
 
@@ -161,7 +161,7 @@ def cmd_lint(argv, mode="lint"):
                 a["record"] = False
             elif x == "--score":
                 a["score"] = True
-            elif x in ("--pass-mark", "--threshold"):
+            elif x == "--pass-mark":
                 a["pass_mark"] = int(val())
             elif x in ("--max-sentence", "--max-bullet"):
                 a["opts"][x[2:].replace("-", "_")] = int(val())
@@ -284,8 +284,6 @@ def cmd_verify(argv):
         floor = float(_opt(argv, "--floor", default=cfg["floor"]))
         allow = _opt(argv, "--allow-drop", many=True)
         grew = _opt(argv, "--grew", default="")
-        quiet = "--quiet" in argv
-        argv = [x for x in argv if x != "--quiet"]
         before, after = argv
         b, f = _read_arg(before), _read_arg(after)
     except (ValueError, OSError) as e:
@@ -293,7 +291,7 @@ def cmd_verify(argv):
               f"[--grew WHY]", file=sys.stderr)
         return 3
     ok, rc, lines = F.verify(b, f, floor, tuple(allow), grew.strip(), F.known_names(cfg["known_names"]))
-    print(lines[-1] if quiet else "\n".join(lines))
+    print("\n".join(lines))
     return rc
 
 
@@ -352,7 +350,7 @@ def cmd_check(argv):
         floor = _opt(argv, "--floor")
         allow = _opt(argv, "--allow-drop", many=True)
         grew = _opt(argv, "--grew", default="")
-        pm = _opt(argv, "--pass-mark") or _opt(argv, "--threshold")
+        pm = _opt(argv, "--pass-mark")
         if len(argv) != 1:
             raise ValueError("give one file, or - for stdin")
         text = _read_arg(argv[0])
@@ -465,8 +463,6 @@ def main(argv=None):
     if argv and argv[0] == "--version":
         print(VERSION)
         return 0
-    if argv and argv[0] == "--list-rules":
-        return cmd_rules(argv[1:])
     cmd = argv[0] if argv and argv[0] in SUBCOMMANDS else "lint"
     rest = argv[1:] if argv and argv[0] in SUBCOMMANDS else argv
     if cmd == "learn":

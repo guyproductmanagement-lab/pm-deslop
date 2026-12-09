@@ -41,7 +41,7 @@ What is never checked or changed: fenced code, YAML front matter, inline code, l
 | `deslop.py check FILE` | Every check; a receipt when all pass | 0 receipt, 1 no receipt |
 | `deslop.py receipt FILE` | Does this exact text have a receipt? | 0 yes, 1 no |
 | `deslop.py rules [--json]` | Every rule that runs, with level, weight and whether it fixes | 0 |
-| `deslop.py vale OUT_DIR [--learned]` | Export the phrase rules as a Vale style | 0 |
+| `deslop.py vale OUT_DIR [--style NAME] [--learned]` | Export the phrase rules as a Vale style | 0 |
 | `deslop.py learn ...` | [The learning loop](learning.md) | |
 | `deslop.py --version` | The plugin version, read from `plugin.json` | 0 |
 
