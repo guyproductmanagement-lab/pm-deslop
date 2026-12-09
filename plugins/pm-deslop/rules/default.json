@@ -12,22 +12,14 @@
    "suggest": "a comma, colon or full stop",
    "why": "The em dash is the most quoted tell of model text (Wikipedia, Signs of AI writing). Many writers use it on purpose, so it is a warning at any count and never blocks a send. The strict preset makes two or more in one text an error (one pair around an aside in one sentence counts as one). A spaced en dash after a number is a range and is left alone, and fix leaves a dash between two range words (Q3, 5%, Jan) alone. fix turns a lone dash before a full clause into a semicolon, never a comma splice, and leaves a dash it cannot read to you.",
    "examples": {
-    "bad": [
-     "The export is partial \u2014 two columns come back empty."
-    ],
+    "bad": ["The export is partial \u2014 two columns come back empty."],
     "good": [
      "The 2026-03-31 run returned 4,212 rows, pages 3-5.",
      "Open 9 \u2013 17 on weekdays; the 2019-2023 data is in the folder."
     ],
     "fix": [
-     [
-      "The parser is old \u2014 but it works.",
-      "The parser is old, but it works."
-     ],
-     [
-      "Sorry for the delay \u2014 we know it hurt.",
-      "Sorry for the delay; we know it hurt."
-     ]
+     ["The parser is old \u2014 but it works.", "The parser is old, but it works."],
+     ["Sorry for the delay \u2014 we know it hurt.", "Sorry for the delay; we know it hurt."]
     ]
    },
    "error_from": 2,
@@ -43,18 +35,9 @@
    "suggest": "a straight quote",
    "why": "Chat interfaces emit curly quotes; hand-typed markdown rarely has them.",
    "examples": {
-    "bad": [
-     "It\u2019s the owner\u2019s call."
-    ],
-    "good": [
-     "It's the owner's call."
-    ],
-    "fix": [
-     [
-      "It\u2019s the owner\u2019s call.",
-      "It's the owner's call."
-     ]
-    ]
+    "bad": ["It\u2019s the owner\u2019s call."],
+    "good": ["It's the owner's call."],
+    "fix": [["It\u2019s the owner\u2019s call.", "It's the owner's call."]]
    },
    "fold_quotes": false
   },
@@ -108,12 +91,8 @@
    },
    "why": "Wordy phrases with an exact short form.",
    "examples": {
-    "bad": [
-     "We read the table in order to check the owner field."
-    ],
-    "good": [
-     "We read the table to check the owner field. Put them in order, to start."
-    ],
+    "bad": ["We read the table in order to check the owner field."],
+    "good": ["We read the table to check the owner field. Put them in order, to start."],
     "fix": [
      [
       "In order to ship, we utilize the old parser prior to the merge.",
@@ -148,10 +127,7 @@
       "It is worth noting that the cache resets at midnight. We checked twice.",
       "The cache resets at midnight. We checked twice."
      ],
-     [
-      "Please note that it takes 5 days.",
-      "It takes 5 days."
-     ]
+     ["Please note that it takes 5 days.", "It takes 5 days."]
     ]
    }
   },
@@ -172,16 +148,8 @@
      "Simply put, the export is faster.",
      "With that being said, we ship Monday."
     ],
-    "good": [
-     "The import works, and it handles tabs additionally to commas.",
-     "The fix, put simply by Dana, was a retry."
-    ],
-    "fix": [
-     [
-      "The import works. Furthermore, it handles tabs.",
-      "The import works. It handles tabs."
-     ]
-    ]
+    "good": ["The import works, and it handles tabs additionally to commas.", "The fix, put simply by Dana, was a retry."],
+    "fix": [["The import works. Furthermore, it handles tabs.", "The import works. It handles tabs."]]
    }
   },
   {
@@ -416,13 +384,8 @@
    },
    "why": "Words that are far more common in model output than in human writing (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "Let us delve into the results.",
-     "The new build plays a crucial role in the release."
-    ],
-    "good": [
-     "The robustness test and the delved-for file names are code words here, see `robust`."
-    ]
+    "bad": ["Let us delve into the results.", "The new build plays a crucial role in the release."],
+    "good": ["The robustness test and the delved-for file names are code words here, see `robust`."]
    }
   },
   {
@@ -451,19 +414,9 @@
    },
    "why": "A hedge with no number tells the reader nothing about the odds.",
    "examples": {
-    "bad": [
-     "The fix may potentially slow the import.",
-     "Arguably, the old export was better."
-    ],
-    "good": [
-     "The fix may slow the import by 4 seconds."
-    ],
-    "fix": [
-     [
-      "The fix could potentially slow the import.",
-      "The fix could slow the import."
-     ]
-    ]
+    "bad": ["The fix may potentially slow the import.", "Arguably, the old export was better."],
+    "good": ["The fix may slow the import by 4 seconds."],
+    "fix": [["The fix could potentially slow the import.", "The fix could slow the import."]]
    }
   },
   {
@@ -485,12 +438,8 @@
    "weight": 1,
    "why": "Intensifiers raise the volume, not the information.",
    "examples": {
-    "bad": [
-     "The new export is very fast."
-    ],
-    "good": [
-     "The new export takes 2 seconds, down from 9. Everything is in the delivery folder."
-    ]
+    "bad": ["The new export is very fast."],
+    "good": ["The new export takes 2 seconds, down from 9. Everything is in the delivery folder."]
    }
   },
   {
@@ -504,10 +453,7 @@
    "suggest": "delete the sentence",
    "why": "Collaborative sign-offs are chat residue (Wikipedia, Signs of AI writing). A sentence that is only the sign-off is an error, and fix deletes it; one that also says something (\"Hope this helps you ship by Friday\") is a warning and stays.",
    "examples": {
-    "bad": [
-     "The export runs nightly. I hope this helps!",
-     "Is there anything else I can help with?"
-    ],
+    "bad": ["The export runs nightly. I hope this helps!", "Is there anything else I can help with?"],
     "good": [
      "The export runs nightly. It helps the team that reads it each morning.",
      "Let me know if you have any questions about the migration plan."
@@ -517,10 +463,7 @@
       "The export runs nightly. I hope this helps. It writes to the shared folder.",
       "The export runs nightly. It writes to the shared folder."
      ],
-     [
-      "Hope this helps!\nThe export runs nightly.",
-      "\nThe export runs nightly."
-     ]
+     ["Hope this helps!\nThe export runs nightly.", "\nThe export runs nightly."]
     ]
    },
    "error_only_alone": true
@@ -542,9 +485,7 @@
      "If you have any other questions, we are always here to help!",
      "Should you have any questions or concerns, write to us."
     ],
-    "good": [
-     "Tell me by Friday if the rollout can start; the 3 EU regions wait on it."
-    ]
+    "good": ["Tell me by Friday if the rollout can start; the 3 EU regions wait on it."]
    }
   },
   {
@@ -580,15 +521,8 @@
    "suggest": "delete the offer; if more is needed, do it",
    "why": "Chat answers end on a menu of more work (Wikipedia, Signs of AI writing; blader humanizer; slop-guard).",
    "examples": {
-    "bad": [
-     "Would you like me to draft the email?",
-     "Want me to add a chart?",
-     "If you want, I can add a chart."
-    ],
-    "good": [
-     "Would you like me to book the room for Tuesday?",
-     "Dana asked if I want to add a chart."
-    ]
+    "bad": ["Would you like me to draft the email?", "Want me to add a chart?", "If you want, I can add a chart."],
+    "good": ["Would you like me to book the room for Tuesday?", "Dana asked if I want to add a chart."]
    }
   },
   {
@@ -601,12 +535,8 @@
    "suggest": "delete it and write the text that was asked for",
    "why": "A model refusal pasted into a draft (Wikipedia, Signs of AI writing; gptslop).",
    "examples": {
-    "bad": [
-     "I'm sorry, but I can't help with that."
-    ],
-    "good": [
-     "I'm sorry, but I can't refund an order older than 90 days."
-    ]
+    "bad": ["I'm sorry, but I can't help with that."],
+    "good": ["I'm sorry, but I can't refund an order older than 90 days."]
    }
   },
   {
@@ -648,12 +578,8 @@
    "suggest": "drop the praise and answer",
    "why": "Flattering the reader is a listed chat tell (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "You're absolutely right, the export is slow."
-    ],
-    "good": [
-     "Right: the export is slow because it reads every table."
-    ]
+    "bad": ["You're absolutely right, the export is slow."],
+    "good": ["Right: the export is slow because it reads every table."]
    }
   },
   {
@@ -666,10 +592,7 @@
    "suggest": "cut it, or give the real date of the fact",
    "why": "Model disclaimers about training data (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "As of my last update, the API had two versions.",
-     "Up to my last training update, the API had two versions."
-    ],
+    "bad": ["As of my last update, the API had two versions.", "Up to my last training update, the API had two versions."],
     "good": [
      "As of March 2026 the API has two versions.",
      "The model's knowledge cutoff is in the docs, and I cleaned my training data.",
@@ -691,9 +614,7 @@
      "While specific details are limited, the firm has 40 staff.",
      "Based on available information, the firm has 40 staff."
     ],
-    "good": [
-     "Based on the March audit, the firm has 40 staff."
-    ]
+    "good": ["Based on the March audit, the firm has 40 staff."]
    }
   },
   {
@@ -707,12 +628,8 @@
    "suggest": "remove the leaked string",
    "why": "Tracking tags and citation markers pasted from a chat answer (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "See https://example.com/guide?utm_source=chatgpt.com for more."
-    ],
-    "good": [
-     "See https://example.com/guide?utm_source=newsletter for more."
-    ]
+    "bad": ["See https://example.com/guide?utm_source=chatgpt.com for more."],
+    "good": ["See https://example.com/guide?utm_source=newsletter for more."]
    }
   },
   {
@@ -726,12 +643,8 @@
    "suggest": "fill it from a source, or cut the line",
    "why": "A gap marker means a fact is missing. It must never be sent.",
    "examples": {
-    "bad": [
-     "Revenue grew [NEED SPECIFIC: the Q3 number]."
-    ],
-    "good": [
-     "Revenue grew 12% in Q3 (finance report, page 2)."
-    ]
+    "bad": ["Revenue grew [NEED SPECIFIC: the Q3 number]."],
+    "good": ["Revenue grew 12% in Q3 (finance report, page 2)."]
    }
   },
   {
@@ -774,13 +687,8 @@
    "suggest": "say what it does have, plainly",
    "why": "Runs of 'no X, no Y' set up a reveal (Wikipedia, Signs of AI writing; vale-ai-tells; blader humanizer).",
    "examples": {
-    "bad": [
-     "No setup, no config, just results.",
-     "No setup. No config. It runs."
-    ],
-    "good": [
-     "There is no setup, and the config has two fields."
-    ]
+    "bad": ["No setup, no config, just results.", "No setup. No config. It runs."],
+    "good": ["There is no setup, and the config has two fields."]
    }
   },
   {
@@ -793,12 +701,8 @@
    "suggest": "cut it; the facts before it make the point",
    "why": "A two-word closing line that asks the reader to feel the point (blader humanizer; vale-ai-tells; avoid-slop).",
    "examples": {
-    "bad": [
-     "The export lost 2 rows. This matters."
-    ],
-    "good": [
-     "This matters to the billing team, which reads the export daily."
-    ]
+    "bad": ["The export lost 2 rows. This matters."],
+    "good": ["This matters to the billing team, which reads the export daily."]
    }
   },
   {
@@ -811,12 +715,8 @@
    "suggest": "state what it is; drop the thing it is set against",
    "why": "Reframing each point against a foil is a model habit (Wikipedia, Signs of AI writing; slop-guard; vale-ai-tells). The strict preset flags each one.",
    "examples": {
-    "bad": [
-     "Treat it as a pilot rather than a launch. Ship weekly rather than monthly."
-    ],
-    "good": [
-     "Treat it as a pilot rather than a launch."
-    ]
+    "bad": ["Treat it as a pilot rather than a launch. Ship weekly rather than monthly."],
+    "good": ["Treat it as a pilot rather than a launch."]
    }
   },
   {
@@ -829,13 +729,8 @@
    "suggest": "keep the items that carry a fact; two is often enough",
    "why": "Groups of three adjectives or nouns, again and again, are a model rhythm (Wikipedia, Signs of AI writing; Pangram; slop-guard). The strict preset flags each triple.",
    "examples": {
-    "bad": [
-     "The plan is fast, cheap, and reliable. The team is small, sharp, and calm."
-    ],
-    "good": [
-     "The plan is fast, cheap, and reliable.",
-     "We ship billing, exports, and SSO. We read logs, traces, and metrics."
-    ]
+    "bad": ["The plan is fast, cheap, and reliable. The team is small, sharp, and calm."],
+    "good": ["The plan is fast, cheap, and reliable.", "We ship billing, exports, and SSO. We read logs, traces, and metrics."]
    }
   },
   {
@@ -876,9 +771,7 @@
    "suggest": "state the answer as one sentence",
    "why": "'The result? Faster triage.' is a rhetorical pattern models overuse.",
    "examples": {
-    "bad": [
-     "The result? Faster triage for every team."
-    ],
+    "bad": ["The result? Faster triage for every team."],
     "good": [
      "Triage is faster for every team. Why did the old one fail? The logs from that night were lost when the disk filled up."
     ]
@@ -945,13 +838,8 @@
    "suggest": "name the challenge and what was done about it",
    "why": "The 'despite these challenges' paragraph is a stock model section (Wikipedia, Signs of AI writing; blader humanizer).",
    "examples": {
-    "bad": [
-     "Despite these challenges, the team shipped.",
-     "Despite its growth, the company faces several challenges."
-    ],
-    "good": [
-     "Despite the outage on May 3, the team shipped on May 5."
-    ]
+    "bad": ["Despite these challenges, the team shipped.", "Despite its growth, the company faces several challenges."],
+    "good": ["Despite the outage on May 3, the team shipped on May 5."]
    }
   },
   {
@@ -964,13 +852,8 @@
    "suggest": "the measured fact",
    "why": "Promotional language (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "A groundbreaking export for every team.",
-     "It helps you work smarter, not harder."
-    ],
-    "good": [
-     "An export that finishes in 2 seconds for files under 1 GB."
-    ]
+    "bad": ["A groundbreaking export for every team.", "It helps you work smarter, not harder."],
+    "good": ["An export that finishes in 2 seconds for files under 1 GB."]
    }
   },
   {
@@ -983,13 +866,8 @@
    "suggest": "end on the fact, not the cheer",
    "why": "Upbeat closers are a stock model ending.",
    "examples": {
-    "bad": [
-     "The export is live. The future looks bright!",
-     "Together, we can unlock new possibilities!"
-    ],
-    "good": [
-     "The export is live. The import ships in April."
-    ]
+    "bad": ["The export is live. The future looks bright!", "Together, we can unlock new possibilities!"],
+    "good": ["The export is live. The import ships in April."]
    }
   },
   {
@@ -1002,10 +880,7 @@
    "suggest": "name the cases that matter",
    "why": "'From X to Y' with no real scale is a listed model construction (Wikipedia, Signs of AI writing).",
    "examples": {
-    "bad": [
-     "It helps everyone from startups to enterprises.",
-     "Whether you are a startup or an enterprise, it scales."
-    ],
+    "bad": ["It helps everyone from startups to enterprises.", "Whether you are a startup or an enterprise, it scales."],
     "good": [
      "Prices range from 10 to 40 dollars. It ran from March to May.",
      "Whether you are a startup or not, the price is 20 dollars a seat."
@@ -1021,14 +896,7 @@
    "flags": "m",
    "suggest": "drop the emoji",
    "why": "Emoji in headings are a chat-formatting habit (Wikipedia, Signs of AI writing; Pangram; blader humanizer).",
-   "examples": {
-    "bad": [
-     "## \ud83d\ude80 Launch plan"
-    ],
-    "good": [
-     "## Launch plan"
-    ]
-   }
+   "examples": {"bad": ["## \ud83d\ude80 Launch plan"], "good": ["## Launch plan"]}
   },
   {
    "name": "template-heading",
@@ -1039,15 +907,7 @@
    "flags": "im",
    "suggest": "name the section by what it says, or cut the recap",
    "why": "Model essays end on the same section names (Wikipedia, Signs of AI writing; blader humanizer; vale-ai-tells).",
-   "examples": {
-    "bad": [
-     "## Conclusion\n",
-     "## Future Outlook\n"
-    ],
-    "good": [
-     "## Conclusions from the March test"
-    ]
-   }
+   "examples": {"bad": ["## Conclusion\n", "## Future Outlook\n"], "good": ["## Conclusions from the March test"]}
   },
   {
    "name": "title-case-heading",
@@ -1059,13 +919,8 @@
    "suggest": "sentence case: capitalise the first word and names only",
    "why": "Title Case on every word, small words too, is a model heading habit (Wikipedia, Signs of AI writing; blader humanizer). The strict preset flags any Title Case heading of four words or more.",
    "examples": {
-    "bad": [
-     "## How We Built The New Export Flow"
-    ],
-    "good": [
-     "## How we built the new export flow",
-     "## How We Built the New Export Flow"
-    ]
+    "bad": ["## How We Built The New Export Flow"],
+    "good": ["## How we built the new export flow", "## How We Built the New Export Flow"]
    }
   },
   {
@@ -1078,12 +933,8 @@
    "suggest": "drop the rules; the headings already split the sections",
    "why": "A horizontal rule between every section is a chat-formatting habit (Wikipedia, Signs of AI writing; blader humanizer). The strict preset flags any rule line in prose.",
    "examples": {
-    "bad": [
-     "Intro.\n\n---\n\n## One\n\nText.\n\n---\n\n## Two\n\nText."
-    ],
-    "good": [
-     "Intro.\n\n---\n\n## One\n\nText.\n\n## Two\n\nText."
-    ]
+    "bad": ["Intro.\n\n---\n\n## One\n\nText.\n\n---\n\n## Two\n\nText."],
+    "good": ["Intro.\n\n---\n\n## One\n\nText.\n\n## Two\n\nText."]
    }
   },
   {
@@ -1101,10 +952,7 @@
      "Observers have cited the format as safer.",
      "It is believed that the founder studied law."
     ],
-    "good": [
-     "The vendor's docs say the new format is safer.",
-     "Dana argues the format is safer, and her test backs it."
-    ]
+    "good": ["The vendor's docs say the new format is safer.", "Dana argues the format is safer, and her test backs it."]
    }
   },
   {
@@ -1117,14 +965,7 @@
    "weight": 1,
    "suggest": "give the count",
    "why": "A count tells the reader more than 'a number of'.",
-   "examples": {
-    "bad": [
-     "A number of rows came back empty."
-    ],
-    "good": [
-     "Twelve rows came back empty, the number we expected."
-    ]
-   }
+   "examples": {"bad": ["A number of rows came back empty."], "good": ["Twelve rows came back empty, the number we expected."]}
   },
   {
    "name": "vague-subject",
@@ -1136,14 +977,7 @@
    "weight": 1,
    "suggest": "name them, or give the count",
    "why": "Unnamed groups hide whether the claim is one case or a hundred.",
-   "examples": {
-    "bad": [
-     "Several customers asked for the export."
-    ],
-    "good": [
-     "How many customers asked for the export? Three did."
-    ]
-   }
+   "examples": {"bad": ["Several customers asked for the export."], "good": ["How many customers asked for the export? Three did."]}
   },
   {
    "name": "ai-vocab-broad",
@@ -1210,13 +1044,8 @@
    },
    "why": "Words that models overuse but people also write, so they run only in the strict preset (Wikipedia, Signs of AI writing; Kobak et al.; GPTZero; PlusAI).",
    "examples": {
-    "bad": [
-     "This step is crucial for the launch.",
-     "The key takeaway is simple."
-    ],
-    "good": [
-     "This step blocks the launch."
-    ]
+    "bad": ["This step is crucial for the launch.", "The key takeaway is simple."],
+    "good": ["This step blocks the launch."]
    }
   },
   {
@@ -1230,13 +1059,8 @@
    "suggest": "cut it and say the thing",
    "why": "Stock links and cliches that people also use, so they run only in the strict preset (candidate list, AI tells research 2026-12-04).",
    "examples": {
-    "bad": [
-     "Make no mistake, the export is slow.",
-     "The export, moreover, is faster."
-    ],
-    "good": [
-     "The export is slow: 9 minutes a run."
-    ]
+    "bad": ["Make no mistake, the export is slow.", "The export, moreover, is faster."],
+    "good": ["The export is slow: 9 minutes a run."]
    }
   },
   {
@@ -1249,14 +1073,7 @@
    "flags": "",
    "suggest": "write the steps as words, or as a list",
    "why": "Arrow chains and box drawing in prose come from chat formatting (Pangram). People use them too, so strict only.",
-   "examples": {
-    "bad": [
-     "Login \u2192 Settings \u2192 Export."
-    ],
-    "good": [
-     "Go to Login, then Settings, then Export."
-    ]
-   }
+   "examples": {"bad": ["Login \u2192 Settings \u2192 Export."], "good": ["Go to Login, then Settings, then Export."]}
   },
   {
    "name": "emoji-mid-line",
@@ -1268,14 +1085,7 @@
    "flags": "m",
    "suggest": "drop the emoji",
    "why": "Emoji sprinkled in prose are a chat habit (Wikipedia, Signs of AI writing; Pangram). Strict only.",
-   "examples": {
-    "bad": [
-     "The export is ready \u2705 and tested."
-    ],
-    "good": [
-     "The export is ready and tested."
-    ]
-   }
+   "examples": {"bad": ["The export is ready \u2705 and tested."], "good": ["The export is ready and tested."]}
   },
   {
    "name": "bold-spans",
@@ -1288,12 +1098,8 @@
    "suggest": "bold one thing, or none",
    "why": "Bold scattered through a sentence is a chat-formatting habit (Wikipedia, Signs of AI writing; Pangram; slop-guard).",
    "examples": {
-    "bad": [
-     "We moved the **export job** to the **night queue**."
-    ],
-    "good": [
-     "We moved the **export job** to the night queue."
-    ]
+    "bad": ["We moved the **export job** to the **night queue**."],
+    "good": ["We moved the **export job** to the night queue."]
    }
   }
  ]
