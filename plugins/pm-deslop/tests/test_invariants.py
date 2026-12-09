@@ -1,5 +1,5 @@
 """Three invariants of the fact checks, run over every text the tests hold: each before and after
-in test_regression.py, the examples, the READMEs, docs/fact-checks.md, SKILL.md and the lint fixtures.
+in test_regression.py, the examples, the READMEs, docs/fact-checks.md, SKILL.md, the lint fixtures and the rule examples.
 
 1. Identity: a text checked against an identical copy of itself passes verify, the added-fact
    check (facts) and check, with --before and with --source.
@@ -16,6 +16,7 @@ in test_regression.py, the examples, the READMEs, docs/fact-checks.md, SKILL.md 
 """
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
@@ -47,6 +48,10 @@ def texts():
             for i, line in enumerate(text.splitlines(), 1):
                 if line.strip() and not line.startswith("#"):
                     out[f"{p.name}:{i}"] = line
+    for s in json.loads((PLUGIN / "rules" / "default.json").read_text(encoding="utf-8"))["rules"]:
+        ex = s.get("examples", {})
+        for i, t in enumerate(ex.get("bad", []) + ex.get("good", []) + [x for pair in ex.get("fix", []) for x in pair]):
+            out[f"default.json {s['name']} {i}"] = t
     seen, uniq = set(), {}
     for k, v in out.items():
         if v not in seen:

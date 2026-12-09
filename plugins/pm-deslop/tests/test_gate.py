@@ -22,6 +22,26 @@ SLOPPY = ("Great question! The nightly export now writes one file per table to t
           "which is truly a game-changer for every team in the building.\n")
 
 
+class NeedsBash:
+    """The hook tests run hooks/run.sh, so they skip when bash is not on PATH."""
+    @classmethod
+    def setUpClass(cls):
+        cls.bash = shutil.which("bash")
+
+    def setUp(self):
+        if not self.bash:
+            self.skipTest("bash not on PATH")
+        super().setUp()
+
+
+class GateOn:
+    """A config with the gate on, read from the test's own store."""
+    def cfg(self, **kw):
+        c = C.load(str(self.store))
+        c.update(gate=True, **kw)
+        return c
+
+
 class Receipts(T.TempDir, unittest.TestCase):
     def cfg(self, **kw):
         c = C.load(str(self.store))
@@ -80,16 +100,7 @@ class Receipts(T.TempDir, unittest.TestCase):
         self.assertEqual(T.run(["check", s], store=self.store).returncode, 1)
 
 
-class Hooks(T.TempDir, unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.bash = shutil.which("bash")
-
-    def setUp(self):
-        if not self.bash:
-            self.skipTest("bash not on PATH")
-        super().setUp()
-
+class Hooks(NeedsBash, T.TempDir, unittest.TestCase):
     def hook(self, event, payload, **opts):
         env = {k: v for k, v in T.ENV.items() if not k.startswith("CLAUDE_PLUGIN_OPTION_")}
         env.update(CLAUDE_PLUGIN_ROOT=str(T.PLUGIN), DESLOP_HOME=str(self.store))
@@ -216,13 +227,8 @@ TWO = ("The export writes one file per table to the shared folder.\n"
        "Do not deploy it on a Friday afternoon.\n")
 
 
-class GateHoles(T.TempDir, unittest.TestCase):
+class GateHoles(GateOn, T.TempDir, unittest.TestCase):
     """Ways around the gate, each closed. Calls the hook bodies directly."""
-
-    def cfg(self, **kw):
-        c = C.load(str(self.store))
-        c.update(gate=True, **kw)
-        return c
 
     def denied(self, out):
         return bool(out) and out["hookSpecificOutput"]["permissionDecision"] == "deny"
@@ -334,14 +340,9 @@ UNCHECKED = ("Our migration plan moves every customer to the new region by the e
              "and we will email each account owner before the switch.")
 
 
-class ClipboardClass(T.TempDir, unittest.TestCase):
+class ClipboardClass(GateOn, T.TempDir, unittest.TestCase):
     """What reaches the clipboard is what is checked. Prose files only; heredocs,
     here-strings, variables and filters; quoted newlines are not command breaks."""
-
-    def cfg(self, **kw):
-        c = C.load(str(self.store))
-        c.update(gate=True, **kw)
-        return c
 
     def pre(self, cmd, tool="Bash"):
         out = G.hook_pre({"tool_name": tool, "cwd": str(self.tmp), "tool_input": {"command": cmd}}, self.cfg())
@@ -472,12 +473,7 @@ class ClipboardClass(T.TempDir, unittest.TestCase):
         self.assertTrue(self.pre("Get-Content drafts/y.md `\n  | Set-Clipboard", "PowerShell"))
 
 
-class FieldsAndReceipts(T.TempDir, unittest.TestCase):
-    def cfg(self, **kw):
-        c = C.load(str(self.store))
-        c.update(gate=True, **kw)
-        return c
-
+class FieldsAndReceipts(GateOn, T.TempDir, unittest.TestCase):
     def denied(self, fields, **kw):
         out = G.hook_pre({"tool_name": "mcp__chat__send_message", "tool_input": fields}, self.cfg(**kw))
         return bool(out) and out["hookSpecificOutput"]["permissionDecision"] == "deny"
@@ -535,18 +531,9 @@ class FieldsAndReceipts(T.TempDir, unittest.TestCase):
         self.assertFalse(G.has_receipt(GOOD, str(self.store)))
 
 
-class ShellFilter(T.TempDir, unittest.TestCase):
+class ShellFilter(NeedsBash, T.TempDir, unittest.TestCase):
     """run.sh exits before Python on a pre call that cannot be a send. Its test must let through
     every call the Python gate denies: each such call, run through run.sh, is denied there too."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.bash = shutil.which("bash")
-
-    def setUp(self):
-        if not self.bash:
-            self.skipTest("bash not on PATH")
-        super().setUp()
 
     def calls(self):
         note = self.write("note.md", UNCHECKED)
@@ -646,20 +633,11 @@ class ShellFilter(T.TempDir, unittest.TestCase):
         self.assertTrue(self.run_sh(None, raw=big))
 
 
-class SameDecision(T.TempDir, unittest.TestCase):
+class SameDecision(NeedsBash, T.TempDir, unittest.TestCase):
     """run.sh exits before Python when the gate and lint_hook are off. It must read them as the
     Python hook does: the same store (USERPROFILE before HOME on Windows), the same config file and
     every spelling of a value. Each config, option value and home layout below is run through
     run.sh and through the Python hook alone, and the two must give the same answer."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.bash = shutil.which("bash")
-
-    def setUp(self):
-        if not self.bash:
-            self.skipTest("bash not on PATH")
-        super().setUp()
 
     def env(self, home, other, opts):
         env = {k: v for k, v in T.ENV.items()

@@ -9,23 +9,18 @@
 ;; A block runs to the next header. Comments start with ";;", not "#", because "#" is a
 ;; markdown heading and headings are fixture material here.
 ;;
-;; Every rule owes this file a BAD block and a GOOD near miss; the tests fail if one is
-;; missing. Deleting a fixture to quiet the tool is the failure this file exists to stop.
+;; The tests also run each rule's examples in rules/default.json; this file holds the cases
+;; those do not. Every rule owes the two together a BAD block and a GOOD near miss; the tests
+;; fail if one is missing. Deleting a fixture to quiet the tool is the failure this file exists to stop.
 ;; Fix the rule.
 
 ;; --------------------------------------------------------------------------- punctuation
-
-[BAD em-dash]
-The export is partial \u2014 two columns come back empty.
 
 [BAD em-dash]
 The parser\u2014the old one\u2014still runs.
 
 [BAD em-dash fmt=html]
 <p>The export is partial &mdash; two columns come back empty.</p>
-
-[GOOD em-dash]
-The 2026-03-31 run returned 4,212 rows, pages 3-5.
 
 [GOOD em-dash]
 The desk is open 9 – 17 on weekdays.
@@ -36,28 +31,11 @@ The 2019 — 2023 data is in. Paris – London is full. The export is partial �
 =>
 The 2019 — 2023 data is in. Paris – London is full. The export is partial; two columns are empty.
 
-;; a lone dash before a full clause becomes a semicolon, never a comma splice
-[FIX em-dash]
-Sorry for the delay \u2014 we know it hurt.
-=>
-Sorry for the delay; we know it hurt.
-
 ;; a dash before a phrase, and two dashes around an aside, become commas
 [FIX em-dash]
 The parser is old \u2014 but it works. We shipped it \u2014 the old one \u2014 on Friday.
 =>
 The parser is old, but it works. We shipped it, the old one, on Friday.
-
-[BAD curly-quote]
-It\u2019s the owner\u2019s call.
-
-[GOOD curly-quote]
-It's the owner's call.
-
-[FIX curly-quote]
-It\u2019s the owner\u2019s call.
-=>
-It's the owner's call.
 
 [BAD spaced-hyphen]
 The report is late - the parser timed out twice.
@@ -69,94 +47,12 @@ The report is late - the parser timed out twice.
 
 Pages 3 - 5 were blank.
 
-;; --------------------------------------------------------------------------- filler
-
-[BAD filler]
-We read the table in order to check the owner field.
-
-[GOOD filler]
-We read the table to check the owner field. Put them in order, to start.
-
-[FIX filler]
-In order to ship, we utilize the old parser prior to the merge.
-=>
-To ship, we use the old parser before the merge.
-
-[BAD throat-clearing]
-It is worth noting that the cache resets at midnight.
-
-[GOOD throat-clearing]
-Note the cache resets at midnight. It is worth a look.
-
-[FIX throat-clearing]
-It is worth noting that the cache resets at midnight. We checked twice.
-=>
-The cache resets at midnight. We checked twice.
-
-[BAD signposting]
-The import works. Additionally, it handles tabs.
-
-[BAD signposting]
-- **Scale:** Moreover, it handles large files.
-
-[GOOD signposting]
-The import works, and it handles tabs additionally to commas.
-
-[FIX signposting]
-The import works. Furthermore, it handles tabs.
-=>
-The import works. It handles tabs.
-
-;; --------------------------------------------------------------------------- vocabulary
-
-[BAD ai-vocab]
-Let us delve into the results.
-
-[BAD ai-vocab]
-The new build plays a crucial role in the release.
-
-[GOOD ai-vocab]
-The robustness test and the delved-for file names are code words here, see `robust`.
-
-[BAD hedge]
-The fix may potentially slow the import.
-
-[BAD hedge]
-Arguably, the old export was better.
-
-[GOOD hedge]
-The fix may slow the import by 4 seconds.
-
-[FIX hedge]
-The fix could potentially slow the import.
-=>
-The fix could slow the import.
-
-[BAD intensifier]
-The new export is very fast.
-
-[GOOD intensifier]
-The new export takes 2 seconds, down from 9. Everything is in the delivery folder.
-
 ;; --------------------------------------------------------------------------- chatbot residue
-
-[BAD chatbot-closer]
-The export runs nightly. I hope this helps!
-
-[GOOD chatbot-closer]
-The export runs nightly. It helps the team that reads it each morning.
 
 [FIX chatbot-closer]
 The export runs nightly. I hope this helps you. It writes to the shared folder.
 =>
 The export runs nightly. It writes to the shared folder.
-
-[FIX chatbot-closer]
-Hope this helps!
-The export runs nightly.
-=>
-
-The export runs nightly.
 
 ;; fix never deletes a sentence that holds a number, a name or more than the sign-off
 [FIX chatbot-closer]
@@ -171,13 +67,7 @@ Thanks for the review. Let me know if you have any questions.
 Tell me by Friday whether the rollout can start.
 
 [BAD chatbot-opener]
-Great question! The export runs nightly.
-
-[BAD chatbot-opener]
 As an AI language model, I cannot browse.
-
-[GOOD chatbot-opener]
-The question was a good one: the export runs nightly.
 
 [GOOD chatbot-opener]
 As an AI researcher, I spent ten years on ranking. I'd be happy to review the draft.
@@ -186,33 +76,6 @@ As an AI researcher, I spent ten years on ranking. I'd be happy to review the dr
 I hope this email finds you well. The export runs nightly.
 
 ;; --------------------------------------------------------------------------- structure
-
-[BAD negative-parallelism]
-It's not just a faster export, it's a new way to work.
-
-[BAD negative-parallelism]
-This is not only about speed, but about trust.
-
-[GOOD negative-parallelism]
-It's not fast, and the docs do not say why. Not only the export broke.
-
-[BAD weasel]
-Experts say the new format is safer.
-
-[GOOD weasel]
-The vendor's docs say the new format is safer.
-
-[BAD vague-quantifier]
-A number of rows came back empty.
-
-[GOOD vague-quantifier]
-Twelve rows came back empty, the number we expected.
-
-[BAD vague-subject]
-Several customers asked for the export.
-
-[GOOD vague-subject]
-How many customers asked for the export? Three did.
 
 [BAD scene-opener]
 # Why this matters
