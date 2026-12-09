@@ -6,6 +6,8 @@ Plain `unittest`, standard library only. From the repo root:
 python3 -B -I plugins/pm-deslop/tests/run.py                       # macOS, Linux: about 15 s
 py -3 -B -I plugins/pm-deslop/tests/run.py                         # Windows
 DESLOP_FULL_TESTS=1 python3 -B -I plugins/pm-deslop/tests/run.py   # the full run CI does: about 40 s
+claude plugin validate --strict .
+claude plugin validate --strict plugins/pm-deslop
 ```
 
 `run.py` spreads the tests over four Python processes. The default run takes about 15 s on an 8-core desktop: it checks every regression case and every assertion, and keeps a sample of the heavy end-to-end checks (run.sh against Python on every config spelling and home, the 200 KB speed shapes, the 17 MiB hook payload, receipts on every case, every CLI call in its own process). `DESLOP_FULL_TESTS=1` runs all of them, about 40 s; CI runs it on every push to main and every pull request. `python3 -B -I -m unittest discover -s plugins/pm-deslop/tests -t plugins/pm-deslop/tests` runs the same tests in one process, about 55 s. `-B` keeps Python from writing `__pycache__` folders into the clone. Each file also runs alone, for example `python3 -B -I plugins/pm-deslop/tests/test_learn.py` (`py -3 -B -I ...` on Windows).

@@ -46,6 +46,6 @@ Or let Claude do it: open Claude Code and say "install pm-deslop from https://gi
 
 ## More
 
-[Install](docs/install.md) · [How it works](docs/how-it-works.md) · [Example](docs/example.md) · [Rules](docs/rules.md) · [Config](docs/config.md) · [The gate](docs/gate.md) · [Learning](docs/learning.md) · [Fact checks](docs/fact-checks.md) · [Trust](docs/privacy.md) · [Tests](docs/testing.md) · [Credits](docs/credits.md)
+[Install](docs/install.md) · [How it works](docs/how-it-works.md) · [Example](docs/example.md) · [Rules](docs/rules.md) · [Config](docs/config.md) · [The gate](docs/gate.md) · [Learning](docs/learning.md) · [Fact checks](docs/fact-checks.md) · [Trust](docs/privacy.md) · [Tests](plugins/pm-deslop/tests/README.md) · [Credits](docs/credits.md)
 
 MIT license, see [LICENSE](LICENSE). To add a rule or fix one, see [CONTRIBUTING.md](CONTRIBUTING.md).
