@@ -62,8 +62,9 @@ MONTHS = {m: i for i, ms in enumerate([
     ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"), ("may",),
     ("jun", "june"), ("jul", "july"), ("aug", "august"), ("sep", "sept", "september"),
     ("oct", "october"), ("nov", "november"), ("dec", "december")], 1) for m in ms}
-_MON = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|" \
-       r"Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+_MON_NAME = r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|" \
+            r"Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+_MON = _MON_NAME + r"\.?"
 _ORD = r"(?:st|nd|rd|th)?"
 
 URL = re.compile(r"https?://[^\s)\]\"'<>`]+")
@@ -341,7 +342,7 @@ def lower_words(text):
 _TITLE_LABEL = re.compile(r"(?i)^\s*(?:#{1,6}\s+|(?:title|subject|headline|heading)\s*:\s*)")
 _TITLE_SMALL = LEAD | {"into", "onto", "over", "under", "about", "than", "vs", "how", "why", "what",
                        "who", "is", "are", "be", "up", "out", "off", "near", "via", "with", "without"}
-_TITLE_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
+_ALPHA_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 
 
 _BULLET = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
@@ -372,7 +373,7 @@ def title_lines(text):
         # and a bullet ("- Owner: Priya") is no title.
         if not lab and (re.search(r"[.!?:;]\s*$", body) or "," in body or _BULLET.match(body)):
             continue
-        big = [w for w in _TITLE_WORD.findall(body) if len(w) >= 4 and w.lower() not in _TITLE_SMALL]
+        big = [w for w in _ALPHA_WORD.findall(body) if len(w) >= 4 and w.lower() not in _TITLE_SMALL]
         if len(big) >= 2 and all(w[0].isupper() for w in big):
             out.add(i)
     return out | header_rows(text)
@@ -429,13 +430,9 @@ FACTS = [
     ("percentile", PERCENTILE),
     # ISO dates, and a month with its day ("March 3", "3 March", "Mar 3rd, 2026"): the month is
     # part of the date, never a name of its own. Capitalised months only, so "may 3" stays words.
-    ("date", re.compile(r"\b[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?\b"
-                        r"|\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
-                        r"|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?[ \t]+[0-9]{1,2}(?:st|nd|rd|th)?"
-                        r"(?:,?[ \t]+[0-9]{4})?\b"
-                        r"|\b[0-9]{1,2}(?:st|nd|rd|th)?[ \t]+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May"
-                        r"|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-                        r"(?:,?[ \t]+[0-9]{4})?\b")),
+    ("date", re.compile(r"\b[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?\b|\b" + _MON + r"[ \t]+[0-9]{1,2}" + _ORD
+                        + r"(?:,?[ \t]+[0-9]{4})?\b|\b[0-9]{1,2}" + _ORD + r"[ \t]+" + _MON_NAME
+                        + r"(?:,?[ \t]+[0-9]{4})?\b")),
     # Every pattern here is anchored and bounded, so a 200 KB token cannot make it quadratic.
     ("pct", re.compile(r"(?<![\w.,])[0-9][0-9,]{0,30}(?:\.[0-9]{1,12})?[ \t]?%")),
     ("url", re.compile(r"(?<![\w/])https?://[^\s\)\"'<>]{1,2048}")),
@@ -2466,7 +2463,6 @@ NEG_SKIP = {"be", "been", "being", "is", "are", "was", "were", "am", "do", "does
 # "not only", "not just", "not all": a hedge or a contrast, not a flip of one fact.
 NEG_CANCEL = {"only", "just", "merely", "necessarily", "quite", "exactly", "sure", "much", "as", "all",
               "every", "always", "one", "matter", "that", "too", "so", "least", "bad", "until"}
-_NEG_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 _CLAUSE = re.compile(r"[.,;:!?()\[\]\n]|\s(?:but|and|or|while|whereas|although)\s")
 _CLAUSE_KEEP = re.compile(r"([.,;:!?()\[\]\n]|\s(?:but|and|or|nor|while|whereas|although)\s)")
 
@@ -2577,7 +2573,7 @@ def _scan(text):
     stop = LEAD | NOT_UNIT
     for no, line in enumerate(text.splitlines(), 1):
         for clause in _CLAUSE.split(line):
-            toks = [m.group(0) for m in _NEG_WORD.finditer(clause)]
+            toks = [m.group(0) for m in _ALPHA_WORD.finditer(clause)]
             pending, i = 0, 0
             while i < len(toks):
                 w = toks[i]
@@ -2689,14 +2685,14 @@ def _neg_scope(text):
             if sep not in ("or", "nor"):
                 # "does not include custom domains or audit log": the negation goes on past "or".
                 left = 0
-            toks = [m.group(0) for m in _NEG_WORD.finditer(clause)]
+            toks = [m.group(0) for m in _ALPHA_WORD.finditer(clause)]
             neg_at = next((n for n, w in enumerate(toks) if _is_negator(w)), None)
             if neg_at is not None and not any(
                     len(w) >= 3 and w.lower() not in stop and w.lower() not in NEG_SKIP
                     for w in toks[neg_at + 1:]):
                 # "SSO is not.", "Free does not.": the claim is said before the negator, or in
                 # the clause before ("Pro includes SSO, Free does not").
-                out |= {_stem(w) for w in _NEG_WORD.findall(line)
+                out |= {_stem(w) for w in _ALPHA_WORD.findall(line)
                         if len(w) >= 3 and w.lower() not in stop and w.lower() not in NEG_SKIP
                         and not _is_negator(w)}
             for n, w in enumerate(toks):
@@ -2757,7 +2753,6 @@ def _pol_claims(text):
 # clauses of the other text that hold all its words must say it the same way (see _claim_flips).
 # Header words that only say a column holds yes/no answers ("Status", "Supported") need not be
 # in the other text.
-_CLAIM_WORD = re.compile(r"[A-Za-z0-9]+")
 _CLAIM_GENERIC = {"status", "supported", "support", "available", "availability", "included", "include",
                   "includes", "certified", "certification", "enabled", "place", "done", "compliant",
                   "value", "answer", "offered", "required", "present", "live", "allowed", "state",
@@ -2786,7 +2781,7 @@ def _claim_words(text):
     text = _NT_FORM.sub(lambda m: "can not" if m.group(1) else "will not" if m.group(2) else m.group(3) + " not", text)
     # A short code in capitals ("US", "IT") is a name, not the pronoun it spells; "see" is a verb
     # of a claim here ("cannot see payroll"), not a pointer to a reference.
-    return {_stem(w) for w in _CLAIM_WORD.findall(text)
+    return {_stem(w) for w in _ALNUM_RUN.findall(text)
             if len(w) >= 2 and (w.lower() not in _CLAIM_STOP or (w.isupper() and w.lower() in _PRONOUNS)
                                 or w.lower() == "see")
             and not _is_negator(w)}
@@ -2831,7 +2826,7 @@ def _pol_read(text):
 
         def qa(m):
             body = m.group("body")
-            words = [w for w in _CLAIM_WORD.findall(body)
+            words = [w for w in _ALNUM_RUN.findall(body)
                      if len(w) >= 2 and w.lower() not in _CLAIM_STOP and not _is_negator(w)]
             if words:
                 no = src.count("\n", 0, m.start("ans")) + 1
@@ -2927,10 +2922,10 @@ def _seg_neg(seg):
     scanned, subj = _scan(seg)
     if subj or any(neg for *_x, neg in scanned):
         return True
-    if any(w.lower() in FAIL_TO for w in _CLAIM_WORD.findall(seg)):
+    if any(w.lower() in FAIL_TO for w in _ALNUM_RUN.findall(seg)):
         # "Exports fail when ..." says the export does not work, as "fails to export" does.
         return True
-    toks = [t.lower() for t in _NEG_WORD.findall(seg)]
+    toks = [t.lower() for t in _ALPHA_WORD.findall(seg)]
     for n, t in enumerate(toks):
         if _is_negator(t):
             nxt = toks[n + 1] if n + 1 < len(toks) else ""
@@ -3252,7 +3247,7 @@ def _no_longer_ok(before, after):
     fixed = set()
     for sent in re.split(r"(?<=[.!?])\s+|\n", before):
         if _FIX_WORDS.search(sent):
-            fixed |= {_stem(w) for w in _NEG_WORD.findall(sent)}
+            fixed |= {_stem(w) for w in _ALPHA_WORD.findall(sent)}
     return nl & fixed
 
 
@@ -3355,7 +3350,7 @@ def _neg_token(stem, msg, need=()):
     turned prints a flag of its own."""
     if stem in need and " " in stem:
         return stem
-    for w in _NEG_WORD.findall(msg):
+    for w in _ALPHA_WORD.findall(msg):
         for c in (w.lower(), re.sub(r"[^a-z]", "", w.lower())):
             if c and c != "not" and negation_waived(stem, (c,), need):
                 return c
