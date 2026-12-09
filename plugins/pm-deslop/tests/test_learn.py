@@ -39,6 +39,13 @@ class Base(T.TempDir, unittest.TestCase):
             json.dumps({"learn": {"retire_min_hits": 0, "retire_min_days": 1}}), encoding="utf-8")
 
 
+class LooseBar(Base):
+    """Each test starts with the loose bar."""
+    def setUp(self):
+        super().setUp()
+        self.loose_bar()
+
+
 class Promote(Base):
     def test_one_correction_warns_a_second_makes_it_an_error(self):
         self.learn("add", "--phrase", "touch base", "--quote", "that phrase again?", "--say", "talk")
@@ -151,11 +158,7 @@ class Expiry(Base):
         self.assertIn("tidy", self.patterns())
 
 
-class Retirement(Base):
-    def setUp(self):
-        super().setUp()
-        self.loose_bar()
-
+class Retirement(LooseBar):
     def test_a_learned_rule_you_keep_overriding_retires_and_stays_held(self):
         self.learn("add", "--phrase", "crisp", "--rule")
         for _ in range(3):
@@ -473,16 +476,12 @@ class Ledger(Base):
         self.assertEqual([r["date"] for r in rows], ["2026-11-01"])
 
 
-class MajorRules(Base):
+class MajorRules(LooseBar):
     """Major rules are proposed, never retired on their own. Dates are today's, because lint and
     check run the daily upkeep with the real date."""
     TODAY = dt.date.today().isoformat()
     NOTICE = ("deslop: wants to turn off major rule chatbot-opener (overridden 3 times in 90 days). "
               "Run: deslop.py learn retire --rule chatbot-opener, or learn keep --rule chatbot-opener")
-
-    def setUp(self):
-        super().setUp()
-        self.loose_bar()
 
     def learn(self, *args, today=None):
         return super().learn(*args, today=today or self.TODAY)
