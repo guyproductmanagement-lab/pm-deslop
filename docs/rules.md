@@ -66,7 +66,7 @@ The default rules are in [plugins/pm-deslop/rules/default.json](../plugins/pm-de
 
 Errors cost 10 points and warnings cost three. Four light rules cost one point: `intensifier`, `vague-quantifier`, `vague-subject` and, when on, `compound-bullet`. The cost is spread over the text, with 100 words as the floor: one error in a 100-word note costs 10 points, and in 1,000 words it costs 1.
 
-An error blocks a send, so an error rule must not fire on ordinary human writing. Phrases people also write ("Let me know if you have any questions", "I'd be happy to review it", "As an AI researcher", "That was a great question from the CFO") are warnings or do not match. [tests/human-prose.txt](../plugins/pm-deslop/tests/human-prose.txt) holds 51 such sentences, and the tests fail if any raises an error.
+An error blocks a send, so an error rule must not fire on ordinary human writing. Phrases people also write are warnings or do not match. Examples: "Let me know if you have any questions", "I'd be happy to review it", "As an AI researcher", "That was a great question from the CFO". [tests/human-prose.txt](../plugins/pm-deslop/tests/human-prose.txt) holds 51 such sentences, and the tests fail if any raises an error.
 
 Rules match curly apostrophes as straight ones, so "Let’s delve" pasted from a chat window is caught like "Let's delve".
 
@@ -110,7 +110,20 @@ Put rules in `~/.deslop/rules.json`, or name more files in `rules_files` in the 
 }
 ```
 
-A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `=` is also the fix) or `pattern` (a Python regex, with `flags` from `imsx`). Optional fields: `level`, `weight`, `message`, `suggest`, `replace` (a fixed replacement), `allow` (regexes that clear a match), `scan: "raw"` (also look inside URLs and quotes), `error_from` (an error rule that is a warning until it fires this many times in one text), `pairs_per_sentence` (for `error_from`, two hits in one sentence count once), `error_only_alone` (an error only when the sentence holds nothing beyond the rule's `show` group, else a warning), `fold_quotes: false` (match curly apostrophes as written, not folded to straight ones), `major` (see [Major rules](learning.md#major-rules)), `why`, and `examples` with `bad`, `good` and `fix` lists. Whatever a rule's fix, `fix` never applies one that would drop a number or a capitalised word.
+A rule takes either `terms` (phrase: suggestion; a suggestion that starts with `=` is also the fix) or `pattern` (a Python regex, with `flags` from `imsx`). Optional fields:
+
+- `level`, `weight`, `message`, `suggest`, `why`
+- `replace`: a fixed replacement
+- `allow`: regexes that clear a match
+- `scan: "raw"`: also look inside URLs and quotes
+- `error_from`: an error rule that is a warning until it fires this many times in one text
+- `pairs_per_sentence`: for `error_from`, two hits in one sentence count once
+- `error_only_alone`: an error only when the sentence holds nothing beyond the rule's `show` group, else a warning
+- `fold_quotes: false`: match curly apostrophes as written, not folded to straight ones
+- `major`: see [Major rules](learning.md#major-rules)
+- `examples`: `bad`, `good` and `fix` lists
+
+Whatever a rule's fix, `fix` never applies one that would drop a number or a capitalised word.
 
 ## Vale
 

@@ -36,7 +36,7 @@ On your own text, run the same commands with your file in place of `before.md`, 
 
 The command in the quickstart installs it. From a local clone or a fork, give the folder instead. Inside the clone, where the steps above leave you: `claude plugin install pm-deslop --marketplace ./`. From anywhere else, the clone's path works too, relative or absolute.
 
-Inside a session, `/plugin marketplace add guyproductmanagement-lab/pm-deslop` and `/plugin install pm-deslop@pm-deslop` do the same. The plugin adds the `/deslop` skill and four hooks: `post`, `pre` and `stop` do nothing until you turn on `lint_hook` or `gate`, and `session` speaks only when a major rule waits for your answer (see [Major rules](learning.md#major-rules)).
+Inside a session, `/plugin marketplace add guyproductmanagement-lab/pm-deslop` and `/plugin install pm-deslop@pm-deslop` do the same. The plugin adds the `/deslop` skill and four hooks. Its `post`, `pre` and `stop` hooks do nothing until you turn on `lint_hook` or `gate`. The `session` hook speaks only when a major rule waits for your answer (see [Major rules](learning.md#major-rules)).
 
 Install may print "10 userConfig options not yet set". That is expected and safe to ignore: every option has a default, and the `post`, `pre` and `stop` hooks stay off until you turn them on. A hook that denies a send names the full path of `deslop.py` in the plugin folder, so you can run `check` without a clone.
 

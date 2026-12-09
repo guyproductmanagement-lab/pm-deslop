@@ -39,7 +39,7 @@ Never game the check to get a receipt. A receipt means the text passed, not that
 - A turned yes/no cell is cleared by its full row label as check prints it (`--allow-drop "custom domains"`), and that flag clears that row only: "Custom roles" turned too still refuses. A turned negated sentence is cleared by its verb and object as printed (`--allow-drop "support sso"`); pass one flag per claim the user asked to change. The bare verb clears nothing there: only the flags check printed clear their own claims. Pass only the flags for changes the user asked for
 - A real fact the check reports as LOST goes back in. If you are unsure which it is, ask the user
 
-When the gate is on, a send or a clipboard copy of text with no receipt is denied, and so is ending your turn while a file you wrote under the gated paths has none. A copy that runs the text through a filter (`sed`, `awk`, `head`, `-replace`) is denied even when the file has a receipt: copy the checked file itself. Run check; do not route around the gate.
+When the gate is on, a send or a clipboard copy of text with no receipt is denied. So is ending your turn while a file you wrote under the gated paths has none. A copy that runs the text through a filter (`sed`, `awk`, `head`, `-replace`) is denied even when the file has a receipt: copy the checked file itself. Run check; do not route around the gate.
 
 ## Learn from a correction
 

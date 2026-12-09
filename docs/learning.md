@@ -24,7 +24,7 @@ To learn from an edit you make, compare Claude's draft with the version you kept
 deslop.py learn diff draft.md kept.md --add
 ```
 
-The diff keeps only short voice edits. A change that touches a number, a name, an id or a path is content. So is any cut over four words. Two short edits a few words apart are both kept; an edit with changed words all around it is a rewrite and is skipped, and the skip line shows those words. `--add` also saves your version as accepted text.
+The diff keeps only short voice edits. A change that touches a number, a name, an id or a path is content. So is any cut over four words. Two short edits a few words apart are both kept. An edit with changed words all around it is a rewrite and is skipped, and the skip line shows those words. `--add` also saves your version as accepted text.
 
 How a correction becomes a rule:
 
@@ -48,7 +48,7 @@ How a rule leaves:
 - Retirement applies to default rules too; `learn restore --rule NAME` brings one back and resets its overrides
 - Drop: `learn drop --phrase "touch base"` removes a learned rule and holds it for good
 
-`learn review` prints one line per learned rule: hits, overrides, days to expiry (or "stated, does not expire" for a rule you stated) and the drop command. It also lists default rules with overrides and the bar they must meet (a major rule is proposed at that bar, not retired), each phrase `learn diff` is still waiting on, and each one promote refused with why. Upkeep runs once a day on its own: expiry, retirement, and moving old unused corrections to `corrections-archive-<YYYY>.jsonl`. A log line that does not parse moves, byte for byte, to `<file>.bad`, and a `learned.json` that does not parse is copied to `learned.json.bad-<hash>` before it is replaced. Writes take a lock file, `.lock`, so two runs at once do not lose a row. Nothing is deleted.
+`learn review` prints one line per learned rule: hits, overrides, days to expiry (or "stated, does not expire" for a rule you stated) and the drop command. It also lists default rules with overrides and the bar they must meet; a major rule is proposed at that bar, not retired. It lists each phrase `learn diff` is still waiting on, and each one promote refused, with why. Upkeep runs once a day on its own: expiry, retirement, and moving old unused corrections to `corrections-archive-<YYYY>.jsonl`. A log line that does not parse moves, byte for byte, to `<file>.bad`, and a `learned.json` that does not parse is copied to `learned.json.bad-<hash>` before it is replaced. Writes take a lock file, `.lock`, so two runs at once do not lose a row. Nothing is deleted.
 
 ## Major rules
 

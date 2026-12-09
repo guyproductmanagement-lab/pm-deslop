@@ -13,11 +13,16 @@ With `gate` on, a send needs a receipt:
 - A copy of a file the same command writes first (`cp a.md b.txt; clip < b.txt`), or of one that does not exist yet, is denied, since the hook cannot see what will be copied
 - Text that still holds a `[NEED SPECIFIC` gap is always denied
 
-The end of a turn can need one too. When Claude stops, every prose file (`extensions`) it wrote this session under `gate_paths` needs a receipt for its current text. `gate_paths` is empty by default, so this stop gate holds nothing until you name a folder. If you keep drafts in a `drafts/` folder, `"gate_paths": ["*/drafts/*"]` in `config.json` holds every one until it passes. The stop gate blocks at most 3 times in a row. Then it lets the turn end with a warning and stops tracking those files until Claude writes them again, so it can never trap a session or block every later turn.
+The end of a turn can need one too. When Claude stops, every prose file (`extensions`) it wrote this session under `gate_paths` needs a receipt for its current text. The `gate_paths` list is empty by default, so this stop gate holds nothing until you name a folder. If you keep drafts in a `drafts/` folder, `"gate_paths": ["*/drafts/*"]` in `config.json` holds every one until it passes. The stop gate blocks at most 3 times in a row. Then it lets the turn end with a warning and stops tracking those files until Claude writes them again. It can never trap a session or block every later turn.
 
-A text matches a receipt when it is the same after markdown marks, list markers, curly quotes and spacing are folded. It also matches when its lines, all of them, are an unbroken run of one receipted text in the same order: a section of a checked draft passes, but a line added, a line taken from the middle or a reordering does not.
+A text matches a receipt when it is the same after markdown marks, list markers, curly quotes and spacing are folded. It also matches when all its lines are an unbroken run of one receipted text, in the same order. So a section of a checked draft passes. A line added, a line taken from the middle or a reordering does not.
 
-The gate is a guard against mistakes, not a security boundary. Text built another way, such as a script's output piped to the clipboard, is not seen, and neither are these rarer copies: a brace group (`{ clip; } < f`), a file descriptor opened on the device (`exec 3>/dev/clipboard`), a clipboard command spelled in pieces (`c''lip`, `cl\ip`) or held in a variable (`$CL < f`), and a copy from another language (`python -c "import pyperclip; ..."`).
+The gate is a guard against mistakes, not a security boundary. It does not see text built another way, such as a script's output piped to the clipboard, or these rarer copies:
+
+- a brace group (`{ clip; } < f`)
+- a file descriptor opened on the device (`exec 3>/dev/clipboard`)
+- a clipboard command spelled in pieces (`c''lip`, `cl\ip`) or held in a variable (`$CL < f`)
+- a copy from another language (`python -c "import pyperclip; ..."`)
 
 `DESLOP_GATE_OFF=1` turns the gate off for a session. A hook that hits an error lets the action through and says so on stderr.
 

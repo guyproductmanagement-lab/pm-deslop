@@ -3,7 +3,7 @@
 [![CI](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml/badge.svg)](https://github.com/guyproductmanagement-lab/pm-deslop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-pm-deslop strips the AI voice from your writing, learns from every edit what you'd never say, and catches hallucinations. Give it a draft and it flags the stock phrases, fixes the safe ones and checks the rewrite kept every fact and added none. It reads words, not meaning ([known gaps](docs/fact-checks.md)).
+Give pm-deslop a draft and it flags the stock phrases, fixes the safe ones and checks the rewrite kept every fact and added none. It reads words, not meaning ([known gaps](docs/fact-checks.md)).
 
 What it does for you:
 

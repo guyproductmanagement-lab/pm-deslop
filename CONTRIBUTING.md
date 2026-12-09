@@ -7,7 +7,6 @@ Thanks for helping. Keep changes small and tested.
 3. Run it on a few human-written READMEs before you propose it; say how many times it fired
 4. Bump `version` in `plugins/pm-deslop/.claude-plugin/plugin.json` once in each pull request that changes the plugin, or users keep the old copy
 5. Before you open a pull request, run the tests and the two `claude plugin validate` commands in [the test guide](plugins/pm-deslop/tests/README.md)
-
 6. Use invented text in every test and example
 7. Keep personal paths, names, customers and company vocabulary out of the rules and the examples
 8. A rule that encodes one house style rather than a sign of AI text ships off by default: add it to `rules/presets/strict.json` and document the one line that turns it on
