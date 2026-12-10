@@ -12,6 +12,17 @@
 # shell only ever lets more through than Python acts on; tests/test_gate.py holds it to that.
 EVENT="$1"
 WIN=""
+# macOS ships bash 3.2, which has no ${x,,}, read -N or BASH_CMDS. B4 marks bash 4 or later; on
+# bash 3.2 the lines below take a slower way to the same result (a subshell or two a hook).
+B4=""
+[ "${BASH_VERSINFO[0]:-0}" -ge 4 ] && B4=1
+lower() {  # the lower case of $2, put in the variable named $1
+  if [ -n "$B4" ]; then
+    printf -v "$1" '%s' "${2,,}"
+  else
+    printf -v "$1" '%s' "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
+  fi
+}
 case "$OSTYPE" in msys*|cygwin*|win32*) WIN=1 ;; esac
 # The store: $DESLOP_HOME, else <home>/.deslop, where home is the one Python's Path.home() reads:
 # USERPROFILE, then HOMEDRIVE and HOMEPATH, on Windows; HOME elsewhere. Empty when that home is
@@ -41,7 +52,8 @@ odd() {  # $1 holds a byte outside printable ASCII, or a \u escape: Python reads
 }
 on() {  # an option value Python reads as on: 1, true, yes or on, any case, spaces around
   odd "$1" && return 0
-  local v="${1,,}"
+  local v
+  lower v "$1"
   v="${v#"${v%%[![:space:]]*}"}"
   v="${v%"${v##*[![:space:]]}"}"
   case "$v" in true|1|yes|on) return 0 ;; esac
@@ -53,7 +65,7 @@ cfg_read() {  # config.json's text in CFG, once; CFG_ODD when this shell cannot 
   CFG_READ=1
   [ -n "$CFG_FILE" ] || { CFG_ODD=1; return 0; }
   [ -f "$CFG_FILE" ] || return 0
-  IFS= read -r -N 16777216 CFG <"$CFG_FILE"
+  if [ -n "$B4" ]; then IFS= read -r -N 16777216 CFG <"$CFG_FILE"; else CFG=$(<"$CFG_FILE"); fi
   [ ${#CFG} -ge 16777216 ] && CFG_ODD=1
   odd "$CFG" && CFG_ODD=1
   return 0
@@ -87,10 +99,10 @@ if [ "$EVENT" = pre ]; then
   # \u escape or a byte outside printable ASCII goes to Python too: it decodes "clip" and
   # reads look-alike letters, which this test cannot.
   IN="" BIG=""
-  IFS= read -r -N 16777216 IN || true
+  if [ -n "$B4" ]; then IFS= read -r -N 16777216 IN || true; else IN=$(cat); fi
   [ ${#IN} -ge 16777216 ] && BIG=1
   re_clip='set-clipboard|scb|clip|pbcopy|xclip|xsel|wl-copy'
-  low="${IN,,}"
+  lower low "$IN"
   if [ -z "$BIG" ] && ! [[ "$low" =~ $re_clip ]] && ! odd "$IN"; then
     custom=""
     [ -n "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" ] && [ "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" != "$SEND_TOOLS_DEFAULT" ] && custom=1
@@ -106,7 +118,7 @@ if [ "$EVENT" = pre ]; then
       name="${BASH_REMATCH[1]}"
       rest="${rest#*"${BASH_REMATCH[0]}"}"
       case "$name" in Bash|PowerShell) continue ;; *\\*) through=1; break ;; esac
-      lname="${name,,}"
+      lower lname "$name"
       if [ -n "$custom" ] || [ -z "$name" ] || [[ "$lname" =~ $re_send ]]; then through=1; break; fi
     done
     [ -z "$seen" ] && through=1
@@ -126,15 +138,19 @@ ROOT="${CLAUDE_PLUGIN_ROOT:-$HERE/..}"
 PY=()
 for c in python3 python; do
   hash "$c" 2>/dev/null || continue
-  p="${BASH_CMDS[$c]}"     # the path, read without starting a subshell
+  if [ -n "$B4" ]; then
+    p="${BASH_CMDS[$c]}"     # the path, read without starting a subshell
+  else
+    p=$(type -P "$c")
+  fi
   case "$p" in *[Ww]indows[Aa]pps*) continue ;; esac
   PY=("$p"); break
 done
 py_ok() {  # $1 is a file named python, python3 or python3.N, with .exe or not
   [ -n "$1" ] && [ -f "$1" ] || return 1
-  local b="${1//\\//}"
-  b="${b##*/}"
-  [[ "${b,,}" =~ ^python(3(\.[0-9]+)?)?(\.exe)?$ ]]
+  local b="${1//\\//}" re='^python(3(\.[0-9]+)?)?(\.exe)?$'
+  lower b "${b##*/}"
+  [[ "$b" =~ $re ]]
 }
 if [ ${#PY[@]} -eq 0 ] && command -v py >/dev/null 2>&1; then
   # The py launcher adds a start of its own (about 10 ms) to every hook, so the Python it picks is
