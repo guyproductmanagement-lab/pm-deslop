@@ -12,17 +12,11 @@
 # shell only ever lets more through than Python acts on; tests/test_gate.py holds it to that.
 EVENT="$1"
 WIN=""
-# macOS ships bash 3.2, which has no ${x,,}, read -N or BASH_CMDS. B4 marks bash 4 or later; on
-# bash 3.2 the lines below take a slower way to the same result (a subshell or two a hook).
+# macOS ships bash 3.2, which has no ${x,,}, read -N or BASH_CMDS. Case is ignored with
+# nocasematch, which bash 3.2 has, and no tool is looked up on PATH, which a hook may not have.
+# B4 marks bash 4 or later; on bash 3.2 a read or a lookup takes a subshell instead.
 B4=""
 [ "${BASH_VERSINFO[0]:-0}" -ge 4 ] && B4=1
-lower() {  # the lower case of $2, put in the variable named $1
-  if [ -n "$B4" ]; then
-    printf -v "$1" '%s' "${2,,}"
-  else
-    printf -v "$1" '%s' "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"
-  fi
-}
 case "$OSTYPE" in msys*|cygwin*|win32*) WIN=1 ;; esac
 # The store: $DESLOP_HOME, else <home>/.deslop, where home is the one Python's Path.home() reads:
 # USERPROFILE, then HOMEDRIVE and HOMEPATH, on Windows; HOME elsewhere. Empty when that home is
@@ -52,12 +46,13 @@ odd() {  # $1 holds a byte outside printable ASCII, or a \u escape: Python reads
 }
 on() {  # an option value Python reads as on: 1, true, yes or on, any case, spaces around
   odd "$1" && return 0
-  local v
-  lower v "$1"
+  local v="$1" r=1
   v="${v#"${v%%[![:space:]]*}"}"
   v="${v%"${v##*[![:space:]]}"}"
-  case "$v" in true|1|yes|on) return 0 ;; esac
-  return 1
+  shopt -s nocasematch
+  case "$v" in true|1|yes|on) r=0 ;; esac
+  shopt -u nocasematch
+  return $r
 }
 CFG="" CFG_ODD="" CFG_READ=""
 cfg_read() {  # config.json's text in CFG, once; CFG_ODD when this shell cannot read it as Python does
@@ -99,11 +94,13 @@ if [ "$EVENT" = pre ]; then
   # \u escape or a byte outside printable ASCII goes to Python too: it decodes "clip" and
   # reads look-alike letters, which this test cannot.
   IN="" BIG=""
-  if [ -n "$B4" ]; then IFS= read -r -N 16777216 IN || true; else IN=$(cat); fi
+  if [ -n "$B4" ]; then IFS= read -r -N 16777216 IN || true; else IN=$(command -p cat); fi
   [ ${#IN} -ge 16777216 ] && BIG=1
-  re_clip='set-clipboard|scb|clip|pbcopy|xclip|xsel|wl-copy'
-  lower low "$IN"
-  if [ -z "$BIG" ] && ! [[ "$low" =~ $re_clip ]] && ! odd "$IN"; then
+  clip=""
+  shopt -s nocasematch
+  case "$IN" in *set-clipboard*|*scb*|*clip*|*pbcopy*|*xclip*|*xsel*|*wl-copy*) clip=1 ;; esac
+  shopt -u nocasematch
+  if [ -z "$BIG" ] && [ -z "$clip" ] && ! odd "$IN"; then
     custom=""
     [ -n "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" ] && [ "${CLAUDE_PLUGIN_OPTION_SEND_TOOLS}" != "$SEND_TOOLS_DEFAULT" ] && custom=1
     if [ -z "$custom" ]; then
@@ -111,15 +108,17 @@ if [ "$EVENT" = pre ]; then
       { [ -n "$CFG_ODD" ] || [[ "$CFG" == *'"send_tools"'* ]]; } && custom=1
     fi
     re_tool='"tool_name"[[:space:]]*:[[:space:]]*"([^"]*)"'
-    re_send='send|post|reply|publish|comment|message|forward|canvas'
     rest="$IN" seen="" through=""
     while [[ "$rest" =~ $re_tool ]]; do
       seen=1
       name="${BASH_REMATCH[1]}"
       rest="${rest#*"${BASH_REMATCH[0]}"}"
       case "$name" in Bash|PowerShell) continue ;; *\\*) through=1; break ;; esac
-      lower lname "$name"
-      if [ -n "$custom" ] || [ -z "$name" ] || [[ "$lname" =~ $re_send ]]; then through=1; break; fi
+      [ -n "$custom" ] || [ -z "$name" ] && { through=1; break; }
+      shopt -s nocasematch
+      case "$name" in *send*|*post*|*reply*|*publish*|*comment*|*message*|*forward*|*canvas*) through=1 ;; esac
+      shopt -u nocasematch
+      [ -n "$through" ] && break
     done
     [ -z "$seen" ] && through=1
     [ -n "$through" ] || exit 0
@@ -148,8 +147,8 @@ for c in python3 python; do
 done
 py_ok() {  # $1 is a file named python, python3 or python3.N, with .exe or not
   [ -n "$1" ] && [ -f "$1" ] || return 1
-  local b="${1//\\//}" re='^python(3(\.[0-9]+)?)?(\.exe)?$'
-  lower b "${b##*/}"
+  local b="${1//\\//}" re='^[Pp][Yy][Tt][Hh][Oo][Nn](3(\.[0-9]+)?)?(\.[Ee][Xx][Ee])?$'
+  b="${b##*/}"
   [[ "$b" =~ $re ]]
 }
 if [ ${#PY[@]} -eq 0 ] && command -v py >/dev/null 2>&1; then
