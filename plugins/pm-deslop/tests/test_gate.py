@@ -5,6 +5,7 @@ Code runs it. They skip when bash is not on PATH."""
 from __future__ import annotations
 
 import json
+import re
 import pathlib
 import shutil
 import subprocess
@@ -652,7 +653,11 @@ class SameDecision(NeedsBash, T.TempDir, unittest.TestCase):
                             capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
         py = subprocess.run([sys.executable, "-I", "-S", T.CLI, "hook", event], input=raw,
                             capture_output=True, text=True, encoding="utf-8", env=env, timeout=60)
-        return sh.stdout.strip(), py.stdout.strip()
+        # The deny names the Python that ran it. run.sh picks python3 before python on PATH, this
+        # test runs sys.executable, and on Linux and macOS those are often two names for one Python.
+        # The decision is what must match, so the interpreter path is set aside on both sides.
+        exe = re.compile(r'(\\")[^"]*?python[0-9.]*(?:\.exe)?(\\")', re.IGNORECASE)
+        return (exe.sub(r"\1PYTHON\2", sh.stdout.strip()), exe.sub(r"\1PYTHON\2", py.stdout.strip()))
 
     def test_run_sh_and_python_agree_on_every_spelling_and_home(self):
         values = ['true', '"true"', '"TRUE "', '1', '"1"', '"yes"', '"on"', '"On"', 'false', '"false"', '0',
